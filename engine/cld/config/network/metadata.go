@@ -6,6 +6,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/smartcontractkit/chainlink-deployments-framework/chain/balance"
 	"github.com/smartcontractkit/chainlink-deployments-framework/chain/evm/gas"
 )
 
@@ -15,8 +16,9 @@ type EVMMetadata struct {
 	// IsZkSync overrides the default VM classification for this chain. When set, it
 	// takes precedence over the hardcoded isZkSyncVM allowlist in the EVM chain loader.
 	// Set false to force the standard EVM deploy path on zkStack chains
-	IsZkSync  *bool       `yaml:"is_zksync,omitempty"`
-	GasConfig *gas.Config `yaml:"gas_config,omitempty"`
+	IsZkSync     *bool           `yaml:"is_zksync,omitempty"`
+	GasConfig    *gas.Config     `yaml:"gas_config,omitempty"`
+	BalanceCheck *balance.Params `yaml:"balance_check,omitempty"`
 }
 
 // StellarMetadata holds metadata specific to Stellar networks.

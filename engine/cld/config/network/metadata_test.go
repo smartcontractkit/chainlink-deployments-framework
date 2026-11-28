@@ -1,12 +1,16 @@
 package network
 
 import (
+	"math/big"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/smartcontractkit/chainlink-deployments-framework/chain/balance"
 )
 
 func Test_AnvilConfig_Validate(t *testing.T) {
@@ -161,6 +165,51 @@ func TestDecodeMetadata(t *testing.T) {
 				Name:  "",
 				Value: 0,
 			},
+		},
+		{
+			name: "EVMMetadata with balance_check threshold and gas limit",
+			metadata: map[string]any{
+				"balance_check": map[string]any{
+					"low_balance_threshold": 500000000000000000,
+					"low_balance_gas_limit": 750000,
+				},
+			},
+			expectedValue: EVMMetadata{
+				BalanceCheck: &balance.Params{
+					LowBalanceThreshold: big.NewInt(500_000_000_000_000_000),
+					LowBalanceGasLimit:  big.NewInt(750_000),
+				},
+			},
+		},
+		{
+			name: "EVMMetadata with balance_check threshold larger than int64",
+			metadata: map[string]any{
+				"balance_check": map[string]any{
+					"low_balance_threshold": "100000000000000000000000000000000000000",
+				},
+			},
+			expectedValue: EVMMetadata{
+				BalanceCheck: &balance.Params{
+					LowBalanceThreshold: lo.Must(new(big.Int).SetString("100000000000000000000000000000000000000", 10)),
+				},
+			},
+		},
+		{
+			name: "EVMMetadata with balance_check gas limit only",
+			metadata: map[string]any{
+				"balance_check": map[string]any{"low_balance_gas_limit": 1000000},
+			},
+			expectedValue: EVMMetadata{
+				BalanceCheck: &balance.Params{LowBalanceGasLimit: big.NewInt(1_000_000)},
+			},
+		},
+		{
+			name: "EVMMetadata with balance_check threshold that is not an integer",
+			metadata: map[string]any{
+				"balance_check": map[string]any{"low_balance_threshold": "0.5"},
+			},
+			wantErr:       true,
+			expectedValue: EVMMetadata{},
 		},
 		{
 			name: "complex nested structure",
