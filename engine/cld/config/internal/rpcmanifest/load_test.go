@@ -153,7 +153,7 @@ func Test_Load(t *testing.T) {
 		require.ErrorContains(t, err, "unmarshal rpc manifest")
 	})
 
-	t.Run("invalid and duplicate selectors are skipped with a warning, valid ones kept", func(t *testing.T) {
+	t.Run("invalid and duplicate selectors are skipped, valid ones kept", func(t *testing.T) {
 		t.Parallel()
 
 		manifestURL := serveManifest(t, `[

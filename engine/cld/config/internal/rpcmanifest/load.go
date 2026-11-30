@@ -27,7 +27,7 @@ type loadOptions struct {
 	lggr logger.Logger
 }
 
-// WithLogger sets the logger used to warn about skipped manifest entries.
+// WithLogger sets the logger used to report skipped manifest entries.
 func WithLogger(lggr logger.Logger) LoadOption {
 	return func(opts *loadOptions) {
 		opts.lggr = lggr
@@ -72,7 +72,8 @@ func Load(ctx context.Context, manifestURL string, opts ...LoadOption) (*Manifes
 	for _, entry := range entries {
 		selector, err := parseChainSelector(entry.ChainSelector)
 		if err != nil {
-			cfg.lggr.Warnw("skipping rpc manifest chain entry with invalid chain selector",
+			// Debug, not warn: the manifest lists non-CCIP chains with selector "-1" or none.
+			cfg.lggr.Debugw("skipping rpc manifest chain entry with invalid chain selector",
 				"chain_name", entry.Names.Canonical,
 				"chain_selector", entry.ChainSelector,
 				"error", err,

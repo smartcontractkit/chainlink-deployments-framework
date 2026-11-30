@@ -234,7 +234,7 @@ func Test_LoadNetworks_RPCManifest(t *testing.T) {
 
 	const selector = uint64(16015286601757825753)
 
-	manifestPath := filepath.Join("network", "rpcmanifest", "testdata", "rpcs.json")
+	manifestPath := filepath.Join("internal", "rpcmanifest", "testdata", "rpcs.json")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, manifestPath)
 	}))
