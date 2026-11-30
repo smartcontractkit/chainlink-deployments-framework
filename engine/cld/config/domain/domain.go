@@ -149,7 +149,7 @@ func (e *Environment) validate() error {
 
 // isValidNetworkType checks if the network type value is valid.
 func isValidNetworkType(networkType string) bool {
-	return networkType == "mainnet" || networkType == "testnet"
+	return networkType == "mainnet" || networkType == "testnet" || networkType == "local"
 }
 
 // DomainConfig represents the parsed and validated domain configuration.
