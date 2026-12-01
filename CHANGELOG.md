@@ -1,5 +1,11 @@
 # chainlink-deployments-framework
 
+## 0.130.0
+
+### Minor Changes
+
+- [#1166](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1166) [`cd190bd`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/cd190bd606cf707362808c78981852fa26f3ba81) Thanks [@HelloKashif](https://github.com/HelloKashif)! - Add opt-in RPC discovery: set `rpc_manifest_url` (an HTTP(S) URL) in `domain.yaml` and networks with an empty `rpcs:` list are filled from the RPC manifest. YAML-defined RPCs always take precedence, and nothing is fetched when the setting is unset. A network can set `rpcs_mode: append` to keep its own `rpcs` first and add the manifest's provider RPCs after them; the default (`fallback`) uses yaml `rpcs` as-is. Provider RPC URLs are built on the manifest URL's host.
+
 ## 0.129.2
 
 ### Patch Changes
