@@ -172,10 +172,11 @@ func (c *Config) transformHTTPURLs(transform URLTransformer) {
 		if err != nil {
 			continue // skip this network since metadata cannot be decoded
 		}
-
-		md.AnvilConfig.ArchiveHTTPURL = transform(md.AnvilConfig.ArchiveHTTPURL)
-		md.AnvilConfig.ArchiveHTTPURLs = lo.Map(md.AnvilConfig.ArchiveHTTPURLs,
-			func(u string, _ int) string { return transform(u) })
+		if md.AnvilConfig != nil {
+			md.AnvilConfig.ArchiveHTTPURL = transform(md.AnvilConfig.ArchiveHTTPURL)
+			md.AnvilConfig.ArchiveHTTPURLs = lo.Map(md.AnvilConfig.ArchiveHTTPURLs,
+				func(u string, _ int) string { return transform(u) })
+		}
 		n.Metadata = md
 
 		// Update the network with the modifications. We need to do this the network is a value

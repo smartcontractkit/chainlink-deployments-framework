@@ -1,6 +1,6 @@
-golang        1.26.2
+golang        1.27.1
 golangci-lint 2.15.0
-mockery       3.6.3
+mockery       3.9.1
 nodejs        22.23.2
 pnpm          10.6.5
 task          3.41.0

@@ -11,6 +11,14 @@ require-template-schema-exists: true
 template: testify
 template-schema: "{{.Template}}.schema.json"
 packages:
+  github.com/smartcontractkit/chainlink-deployments-framework/chain/balance:
+    config:
+      all: false
+      pkgname: "mocks"
+      dir: "{{.InterfaceDir}}/mocks"
+      filename: "mock_{{.InterfaceName | snakecase}}.go"
+    interfaces:
+      Checker:
   github.com/smartcontractkit/chainlink-deployments-framework/chain/evm/provider:
     config:
       all: false
