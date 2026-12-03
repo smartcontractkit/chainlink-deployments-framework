@@ -93,6 +93,7 @@ func TestMergeDataStoreToCatalog(t *testing.T) {
 
 		// Setup catalog expectations - upsert to catalog
 		mockTxCatalog.EXPECT().Addresses().Return(mockCatalogAddressStore).Times(1)
+		mockCatalogAddressStore.EXPECT().Fetch(ctx).Return(nil, nil).Once()
 		for _, ref := range testAddressRefs {
 			mockCatalogAddressStore.EXPECT().Upsert(ctx, ref).Return(nil).Once()
 		}
@@ -332,6 +333,7 @@ func TestMergeDataStoreToCatalog(t *testing.T) {
 
 		// Setup catalog to fail on upsert
 		mockTxCatalog.EXPECT().Addresses().Return(mockCatalogAddressStore)
+		mockCatalogAddressStore.EXPECT().Fetch(ctx).Return(nil, nil)
 		mockCatalogAddressStore.EXPECT().Upsert(ctx, testAddressRefs[0]).Return(errors.New("upsert failed"))
 
 		// Execute
@@ -528,4 +530,193 @@ func TestMergeDataStoreToCatalog(t *testing.T) {
 		require.ErrorContains(t, err, "failed to delete contract metadata from catalog")
 		require.ErrorContains(t, err, "remote delete failed")
 	})
+}
+
+func TestMergeDataStoreToCatalog_AddressRefs(t *testing.T) {
+	t.Parallel()
+
+	newRef := func(address, qualifier string, labels ...string) AddressRef {
+		return AddressRef{
+			Address:       address,
+			ChainSelector: 1,
+			Type:          "TestContract",
+			Version:       semver.MustParse("1.0.0"),
+			Qualifier:     qualifier,
+			Labels:        NewLabelSet(labels...),
+		}
+	}
+
+	tests := []struct {
+		name         string
+		catalogRefs  []AddressRef
+		fetchErr     error
+		sourceRefs   []AddressRef
+		wantUpserted []AddressRef
+		wantErr      string
+	}{
+		{
+			name:         "upserts all refs when the catalog is empty",
+			sourceRefs:   []AddressRef{newRef("0x1", "a"), newRef("0x2", "b")},
+			wantUpserted: []AddressRef{newRef("0x1", "a"), newRef("0x2", "b")},
+		},
+		{
+			name:         "treats a not found error as an empty catalog",
+			fetchErr:     ErrAddressRefNotFound,
+			sourceRefs:   []AddressRef{newRef("0x1", "a")},
+			wantUpserted: []AddressRef{newRef("0x1", "a")},
+		},
+		{
+			name:        "skips refs that are equal to the catalog refs",
+			catalogRefs: []AddressRef{newRef("0x1", "a", "x"), newRef("0x2", "b")},
+			sourceRefs:  []AddressRef{newRef("0x1", "a", "x"), newRef("0x2", "b")},
+		},
+		{
+			name:         "upserts only the refs that changed or are new",
+			catalogRefs:  []AddressRef{newRef("0x1", "a"), newRef("0x2", "b")},
+			sourceRefs:   []AddressRef{newRef("0x1", "a"), newRef("0x9", "b"), newRef("0x3", "c")},
+			wantUpserted: []AddressRef{newRef("0x9", "b"), newRef("0x3", "c")},
+		},
+		{
+			name:         "upserts a ref when only the labels differ",
+			catalogRefs:  []AddressRef{newRef("0x1", "a", "x")},
+			sourceRefs:   []AddressRef{newRef("0x1", "a", "y")},
+			wantUpserted: []AddressRef{newRef("0x1", "a", "y")},
+		},
+		{
+			name:       "returns an error when the catalog fetch fails",
+			fetchErr:   errors.New("connection error"),
+			sourceRefs: []AddressRef{newRef("0x1", "a")},
+			wantErr:    "failed to fetch address references from catalog: connection error",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+
+			mockCatalog := NewMockCatalogStore(t)
+			mockTxCatalog := NewMockCatalogStore(t)
+			mockCatalogAddressStore := NewMockMutableRefStoreV2[AddressRefKey, AddressRef](t)
+
+			sourceDS := NewMemoryDataStore()
+			for _, ref := range tt.sourceRefs {
+				require.NoError(t, sourceDS.Addresses().Add(ref))
+			}
+
+			mockCatalog.EXPECT().WithTransaction(ctx, mock.Anything).RunAndReturn(
+				func(ctx context.Context, fn TransactionLogic) error {
+					return fn(ctx, mockTxCatalog)
+				},
+			).Once()
+
+			mockTxCatalog.EXPECT().Addresses().Return(mockCatalogAddressStore).Once()
+			mockCatalogAddressStore.EXPECT().Fetch(ctx).Return(tt.catalogRefs, tt.fetchErr).Once()
+			for _, ref := range tt.wantUpserted {
+				mockCatalogAddressStore.EXPECT().Upsert(ctx, ref).Return(nil).Once()
+			}
+
+			err := MergeDataStoreToCatalog(ctx, sourceDS.Seal(), mockCatalog)
+
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestMergeDataStoreToCatalog_AddressRefsWithDuplicateKeys(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+
+	newRef := func(address string) AddressRef {
+		return AddressRef{
+			Address:       address,
+			ChainSelector: 1,
+			Type:          "TestContract",
+			Version:       semver.MustParse("1.0.0"),
+			Qualifier:     "a",
+		}
+	}
+	catalogRef := newRef("0x1")
+	first := newRef("0x9")
+	// The second ref equals the catalog ref, but the first ref was upserted before it. The second
+	// ref must be upserted too, or the catalog would keep the first ref.
+	second := newRef("0x1")
+
+	mockCatalog := NewMockCatalogStore(t)
+	mockTxCatalog := NewMockCatalogStore(t)
+	mockCatalogAddressStore := NewMockMutableRefStoreV2[AddressRefKey, AddressRef](t)
+
+	emptyDS := NewMemoryDataStore()
+	mockSourceDS := NewMockDataStore(t)
+	mockSourceAddressStore := NewMockAddressRefStore(t)
+
+	mockCatalog.EXPECT().WithTransaction(ctx, mock.Anything).RunAndReturn(
+		func(ctx context.Context, fn TransactionLogic) error {
+			return fn(ctx, mockTxCatalog)
+		},
+	).Once()
+
+	mockSourceDS.EXPECT().Addresses().Return(mockSourceAddressStore).Times(2)
+	mockSourceAddressStore.EXPECT().Fetch().Return([]AddressRef{first, second}, nil).Once()
+	mockSourceDS.EXPECT().ChainMetadata().Return(emptyDS.ChainMetadata()).Times(2)
+	mockSourceDS.EXPECT().ContractMetadata().Return(emptyDS.ContractMetadata()).Times(2)
+	mockSourceDS.EXPECT().EnvMetadata().Return(emptyDS.EnvMetadata()).Once()
+
+	mockTxCatalog.EXPECT().Addresses().Return(mockCatalogAddressStore).Once()
+	mockCatalogAddressStore.EXPECT().Fetch(ctx).Return([]AddressRef{catalogRef}, nil).Once()
+	firstUpsert := mockCatalogAddressStore.EXPECT().Upsert(ctx, first).Return(nil).Once()
+	mockCatalogAddressStore.EXPECT().Upsert(ctx, second).Return(nil).Once().NotBefore(firstUpsert)
+
+	require.NoError(t, MergeDataStoreToCatalog(ctx, mockSourceDS, mockCatalog))
+}
+
+func TestAddressRefsEqual(t *testing.T) {
+	t.Parallel()
+
+	base := AddressRef{
+		Address:       "0x1",
+		ChainSelector: 1,
+		Type:          "TestContract",
+		Version:       semver.MustParse("1.0.0"),
+		Qualifier:     "a",
+		Labels:        NewLabelSet("x"),
+	}
+	with := func(f func(r *AddressRef)) AddressRef {
+		r := base.Clone()
+		f(&r)
+
+		return r
+	}
+
+	tests := []struct {
+		name  string
+		other AddressRef
+		want  bool
+	}{
+		{name: "same content", other: base.Clone(), want: true},
+		{name: "other address", other: with(func(r *AddressRef) { r.Address = "0x2" })},
+		{name: "other chain selector", other: with(func(r *AddressRef) { r.ChainSelector = 2 })},
+		{name: "other type", other: with(func(r *AddressRef) { r.Type = "Other" })},
+		{name: "other qualifier", other: with(func(r *AddressRef) { r.Qualifier = "b" })},
+		{name: "other version", other: with(func(r *AddressRef) { r.Version = semver.MustParse("1.0.1") })},
+		{name: "nil version", other: with(func(r *AddressRef) { r.Version = nil })},
+		{name: "other labels", other: with(func(r *AddressRef) { r.Labels = NewLabelSet("y") })},
+		{name: "no labels", other: with(func(r *AddressRef) { r.Labels = NewLabelSet() })},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, addressRefsEqual(base, tt.other))
+			assert.Equal(t, tt.want, addressRefsEqual(tt.other, base), "the check must be symmetric")
+		})
+	}
 }

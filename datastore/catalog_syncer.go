@@ -23,9 +23,9 @@ func MergeDataStoreToCatalog(ctx context.Context, sourceDS DataStore, catalog Ca
 			return fmt.Errorf("failed to fetch address references from source store: %w", err)
 		}
 
-		for _, ref := range addressRefs {
-			if upsertErr := txCatalog.Addresses().Upsert(ctx, ref); upsertErr != nil {
-				return fmt.Errorf("failed to upsert address reference to catalog: %w", upsertErr)
+		if len(addressRefs) > 0 {
+			if mergeErr := upsertChangedAddressRefs(ctx, txCatalog.Addresses(), addressRefs); mergeErr != nil {
+				return mergeErr
 			}
 		}
 
@@ -108,4 +108,56 @@ func MergeDataStoreToCatalog(ctx context.Context, sourceDS DataStore, catalog Ca
 
 		return nil
 	})
+}
+
+// upsertChangedAddressRefs upserts the refs that are not in the catalog yet or that differ from
+// the catalog record. It skips a ref that is already in the catalog with the same content.
+//
+// Each upsert is one request to the catalog, and the requests run in sequence. A source store
+// that holds a full copy of the environment datastore, for example a changeset output or a local
+// sync, then needs one request for each record, even if almost all of them did not change. This
+// function reads the catalog refs with one request instead, and sends upserts only for the refs
+// that changed. The result in the catalog is the same.
+func upsertChangedAddressRefs(ctx context.Context, store MutableRefStoreV2[AddressRefKey, AddressRef], refs []AddressRef) error {
+	catalogRefs, err := store.Fetch(ctx)
+	if err != nil && !errors.Is(err, ErrAddressRefNotFound) {
+		return fmt.Errorf("failed to fetch address references from catalog: %w", err)
+	}
+
+	known := make(map[string]AddressRef, len(catalogRefs))
+	for _, ref := range catalogRefs {
+		known[ref.Key().String()] = ref
+	}
+
+	for _, ref := range refs {
+		key := ref.Key().String()
+		if current, ok := known[key]; ok && addressRefsEqual(current, ref) {
+			continue
+		}
+
+		if upsertErr := store.Upsert(ctx, ref); upsertErr != nil {
+			return fmt.Errorf("failed to upsert address reference to catalog: %w", upsertErr)
+		}
+		// Keep the record up to date, so that a second ref with the same key is compared with
+		// the first one. The last ref for a key must win, as it does without this check.
+		known[key] = ref
+	}
+
+	return nil
+}
+
+// addressRefsEqual returns true if all fields of the two address refs are equal.
+func addressRefsEqual(a, b AddressRef) bool {
+	if a.Address != b.Address ||
+		a.ChainSelector != b.ChainSelector ||
+		a.Qualifier != b.Qualifier ||
+		a.Type != b.Type {
+		return false
+	}
+
+	if (a.Version == nil) != (b.Version == nil) || (a.Version != nil && !a.Version.Equal(b.Version)) {
+		return false
+	}
+
+	return a.Labels.Equal(b.Labels)
 }
