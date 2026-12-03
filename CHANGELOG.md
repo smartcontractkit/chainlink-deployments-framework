@@ -1,5 +1,15 @@
 # chainlink-deployments-framework
 
+## 0.131.0
+
+### Minor Changes
+
+- [#1221](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1221) [`d029156`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/d029156d22848eaf79b51c20fa3c09b217a34740) Thanks [@gustavogama-cll](https://github.com/gustavogama-cll)! - feat(chain): add balance.Check to warn when a signer's native balance is low
+
+### Patch Changes
+
+- [#1226](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1226) [`3219917`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/32199179e4500961a7dffb55479978e3a65a2b37) Thanks [@graham-chainlink](https://github.com/graham-chainlink)! - fix(datastore): skip unchanged address refs when merging a datastore to the catalog
+
 ## 0.130.0
 
 ### Minor Changes
