@@ -535,8 +535,6 @@ func TestMergeDataStoreToCatalog(t *testing.T) {
 func TestMergeDataStoreToCatalog_AddressRefs(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
-
 	newRef := func(address, qualifier string, labels ...string) AddressRef {
 		return AddressRef{
 			Address:       address,
@@ -596,6 +594,8 @@ func TestMergeDataStoreToCatalog_AddressRefs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
+			ctx := t.Context()
+
 			mockCatalog := NewMockCatalogStore(t)
 			mockTxCatalog := NewMockCatalogStore(t)
 			mockCatalogAddressStore := NewMockMutableRefStoreV2[AddressRefKey, AddressRef](t)
@@ -634,7 +634,7 @@ func TestMergeDataStoreToCatalog_AddressRefs(t *testing.T) {
 func TestMergeDataStoreToCatalog_AddressRefsWithDuplicateKeys(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
+	ctx := t.Context()
 
 	newRef := func(address string) AddressRef {
 		return AddressRef{
