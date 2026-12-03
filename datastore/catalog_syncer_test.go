@@ -93,6 +93,7 @@ func TestMergeDataStoreToCatalog(t *testing.T) {
 
 		// Setup catalog expectations - upsert to catalog
 		mockTxCatalog.EXPECT().Addresses().Return(mockCatalogAddressStore).Times(1)
+		mockCatalogAddressStore.EXPECT().Fetch(ctx).Return(nil, nil).Once()
 		for _, ref := range testAddressRefs {
 			mockCatalogAddressStore.EXPECT().Upsert(ctx, ref).Return(nil).Once()
 		}
@@ -332,6 +333,7 @@ func TestMergeDataStoreToCatalog(t *testing.T) {
 
 		// Setup catalog to fail on upsert
 		mockTxCatalog.EXPECT().Addresses().Return(mockCatalogAddressStore)
+		mockCatalogAddressStore.EXPECT().Fetch(ctx).Return(nil, nil)
 		mockCatalogAddressStore.EXPECT().Upsert(ctx, testAddressRefs[0]).Return(errors.New("upsert failed"))
 
 		// Execute
