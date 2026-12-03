@@ -118,6 +118,12 @@ func MergeDataStoreToCatalog(ctx context.Context, sourceDS DataStore, catalog Ca
 // sync, then needs one request for each record, even if almost all of them did not change. This
 // function reads the catalog refs with one request instead, and sends upserts only for the refs
 // that changed. The result in the catalog is the same.
+//
+// The fetch is not paginated, so the address refs of the environment must fit in one response.
+// The client refuses a response larger than 16 MiB. Loading the environment from the catalog
+// (LoadDataStoreFromCatalog) fetches the same refs in the same way, so this function adds no new
+// limit. The fetch must stay inside the transaction: after a receive error the client discards
+// the stream, and the server scopes the transaction to that stream.
 func upsertChangedAddressRefs(ctx context.Context, store MutableRefStoreV2[AddressRefKey, AddressRef], refs []AddressRef) error {
 	catalogRefs, err := store.Fetch(ctx)
 	if err != nil && !errors.Is(err, ErrAddressRefNotFound) {
