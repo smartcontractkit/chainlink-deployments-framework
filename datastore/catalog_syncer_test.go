@@ -629,8 +629,6 @@ func TestMergeDataStoreToCatalog_AddressRefs(t *testing.T) {
 	}
 }
 
-// A MemoryDataStore cannot hold two refs with the same key, but a source store can. The last ref
-// for a key must win, as it does when every ref is upserted.
 func TestMergeDataStoreToCatalog_AddressRefsWithDuplicateKeys(t *testing.T) {
 	t.Parallel()
 
@@ -665,7 +663,6 @@ func TestMergeDataStoreToCatalog_AddressRefsWithDuplicateKeys(t *testing.T) {
 		},
 	).Once()
 
-	// Each source store is called twice: once for Fetch, once for the DeletedRemoteKeys type assertion.
 	mockSourceDS.EXPECT().Addresses().Return(mockSourceAddressStore).Times(2)
 	mockSourceAddressStore.EXPECT().Fetch().Return([]AddressRef{first, second}, nil).Once()
 	mockSourceDS.EXPECT().ChainMetadata().Return(emptyDS.ChainMetadata()).Times(2)
