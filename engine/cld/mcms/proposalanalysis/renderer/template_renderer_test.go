@@ -73,8 +73,8 @@ func TestNewMarkdownRenderer(t *testing.T) {
 	assert.Contains(t, out, "`transfer`")
 	assert.Contains(t, out, "- [ ]")
 	assert.Contains(t, out, "0x1111111111111111111111111111111111111111")
-	assert.Contains(t, out, "**`amount`**")
-	assert.Contains(t, out, "**`recipient`**")
+	assert.Contains(t, out, "<b>amount</b>")
+	assert.Contains(t, out, "<b>recipient</b>")
 }
 
 func TestNoTitleWithoutRequest(t *testing.T) {
@@ -531,9 +531,9 @@ func TestRenderCallOutputs(t *testing.T) {
 	out := renderToString(t, r, RenderRequest{}, proposal)
 
 	assert.Contains(t, out, "**Outputs:**")
-	assert.Contains(t, out, "**`rate`**")
+	assert.Contains(t, out, "<b>rate</b>")
 	assert.Contains(t, out, "500")
-	assert.Contains(t, out, "**`active`**")
+	assert.Contains(t, out, "<b>active</b>")
 	assert.Contains(t, out, "true")
 }
 
@@ -555,8 +555,8 @@ func TestRenderDiff_Markdown(t *testing.T) {
 	out := renderToString(t, r, RenderRequest{}, proposal)
 
 	assert.Contains(t, out, "**Changes:**")
-	assert.Contains(t, out, "**outbound.capacity:** ~~0~~ -> **1,000,000**")
-	assert.Contains(t, out, "**inbound.rate:** ~~100~~ -> **500**")
+	assert.Contains(t, out, "<tr><td>outbound.capacity</td><td><code>0</code></td><td><code>1,000,000</code></td></tr>")
+	assert.Contains(t, out, "<tr><td>inbound.rate</td><td><code>100</code></td><td><code>500</code></td></tr>")
 }
 
 func TestDiffFuncmap(t *testing.T) {

@@ -1,18 +1,5 @@
 {{- define "parameter" -}}
-{{- $formatted := formatParam . -}}
-- **`{{ .Name }}`** (`{{ .Type }}`):
-  <details open>
-  <summary>Value</summary>
-
-  ```text
-{{ indentLines $formatted "  " }}
-  ```
-  </details>
-{{- if hasDisplayAnnotations .Annotations -}}
-{{- range .Annotations -}}
-{{- if not (isFrameworkAnnotation .Name) }}
-  - _{{ if .Name }}{{ .Name }}: {{ end }}{{ formatAnnotationValue .Value }}_
-{{- end -}}
-{{- end -}}
-{{- end -}}
+<tr><td><b>{{ htmlEscape .Name }}</b><br><sub>{{ htmlType .Type }}</sub>
+{{- range .Annotations }}{{ if not (isFrameworkAnnotation .Name) }}<br><i>{{ if .Name }}{{ htmlEscape .Name }}: {{ end }}{{ htmlEscape (formatAnnotationValue .Value) }}</i>{{ end }}{{ end -}}
+</td><td>{{ if isNestedParam . }}{{ htmlValue . }}{{ else }}{{ htmlCode (formatParam .) }}{{ end }}</td></tr>
 {{- end -}}

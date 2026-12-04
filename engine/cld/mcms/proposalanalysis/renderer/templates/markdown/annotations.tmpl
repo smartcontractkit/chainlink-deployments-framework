@@ -4,7 +4,7 @@
 _Annotations:_
 {{- range . }}
 {{- if not (isFrameworkAnnotation .Name) }}
-- {{ if .Name }}{{ .Name }}: {{ end }}{{ formatAnnotationValue .Value }}
+- {{ if .Name }}{{ mdEscapeHTML .Name }}: {{ end }}{{ mdEscapeHTML (formatAnnotationValue .Value) }}
 {{- end }}
 {{- end }}
 {{ end -}}

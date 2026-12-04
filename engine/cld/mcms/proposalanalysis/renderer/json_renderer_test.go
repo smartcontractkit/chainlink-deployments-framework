@@ -36,9 +36,8 @@ func TestMarkdownRenderer_EmbeddedJSON(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(block), &got))
 	assert.Equal(t, JSONSchemaVersion, got.SchemaVersion)
-	require.Len(t, got.Batches, 2)
+	require.Len(t, got.Batches, 3)
 	assert.Equal(t, uint64(5009297550715157269), got.Batches[0].ChainSelector)
 	assert.Equal(t, "setRateLimiterConfig", got.Batches[0].Calls[0].Name)
 	assert.Equal(t, "1,000,000,000,000,000,000", got.Batches[0].Calls[0].Inputs[1].Display)
-
 }

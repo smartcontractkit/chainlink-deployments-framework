@@ -9,35 +9,27 @@
 
 - [ ] **LockReleaseTokenPool 1.5.1** `applyChainUpdates`
 
-**Target:** `0x1234567890abcdef1234567890abcdef12345678`
+<table>
+<tr><th align="left">Target</th><td><code>0x1234567890abcdef1234567890abcdef12345678</code></td></tr>
+</table>
 
 **Inputs:**
 
-- **`remoteChainSelectorsToRemove`** (`uint64[]`):
-  <details open>
-  <summary>Value</summary>
-
-  ```text
-  <nil>
-  ```
-  </details>
-- **`chainsToAdd`** (`tuple[]`):
-  <details open>
-  <summary>Value</summary>
-
-  ```text
-  (decoded)
-  ```
-  </details>
-
+<table>
+<tr><th align="left">Parameter</th><th align="left">Value</th></tr>
+<tr><td><b>remoteChainSelectorsToRemove</b><br><sub>uint64[]</sub></td><td><code>&lt;nil&gt;</code></td></tr>
+<tr><td><b>chainsToAdd</b><br><sub>tuple[]</sub></td><td><code>(decoded)</code></td></tr>
+</table>
 
 **Changes:**
 
-- **outbound to bsc-mainnet capacity:** ~~1 USDC (1,000,000, decimals=6)~~ -> **2 USDC (2,000,000, decimals=6)**
-- **outbound to bsc-mainnet rate:** ~~0.0001 USDC (100, decimals=6)~~ -> **0.0002 USDC (200, decimals=6)**
-- **inbound from bsc-mainnet capacity:** ~~0~~ -> **0.5 USDC (500,000, decimals=6)**
-- **inbound from bsc-mainnet rate:** ~~0~~ -> **0.00005 USDC (50, decimals=6)**
-
+<table>
+<tr><th align="left">Field</th><th align="left">Old</th><th align="left">New</th></tr>
+<tr><td>outbound to bsc-mainnet capacity</td><td><code>1 USDC (1,000,000, decimals=6)</code></td><td><code>2 USDC (2,000,000, decimals=6)</code></td></tr>
+<tr><td>outbound to bsc-mainnet rate</td><td><code>0.0001 USDC (100, decimals=6)</code></td><td><code>0.0002 USDC (200, decimals=6)</code></td></tr>
+<tr><td>inbound from bsc-mainnet capacity</td><td><code>0</code></td><td><code>0.5 USDC (500,000, decimals=6)</code></td></tr>
+<tr><td>inbound from bsc-mainnet rate</td><td><code>0</code></td><td><code>0.00005 USDC (50, decimals=6)</code></td></tr>
+</table>
 
 _Annotations:_
 - ccip.token.symbol: USDC
@@ -51,27 +43,17 @@ _Annotations:_
 
 - [ ] **BurnMintTokenPool 1.5.1** `applyChainUpdates` ⚠ **warning** 🟡 risk: **medium**
 
-**Target:** `0xabcdefabcdefabcdefabcdefabcdefabcdefabcd`
+<table>
+<tr><th align="left">Target</th><td><code>0xabcdefabcdefabcdefabcdefabcdefabcdefabcd</code></td></tr>
+</table>
 
 **Inputs:**
 
-- **`remoteChainSelectorsToRemove`** (`uint64[]`):
-  <details open>
-  <summary>Value</summary>
-
-  ```text
-  [ 3734025351759498498 ]
-  ```
-  </details>
-- **`chainsToAdd`** (`tuple[]`):
-  <details open>
-  <summary>Value</summary>
-
-  ```text
-  <nil>
-  ```
-  </details>
-
+<table>
+<tr><th align="left">Parameter</th><th align="left">Value</th></tr>
+<tr><td><b>remoteChainSelectorsToRemove</b><br><sub>uint64[]</sub></td><td><table><tr><td>0</td><td><code>3734025351759498498</code></td></tr></table></td></tr>
+<tr><td><b>chainsToAdd</b><br><sub>tuple[]</sub></td><td><code>&lt;nil&gt;</code></td></tr>
+</table>
 
 _Annotations:_
 - ccip.chain_update: avalanche-mainnet (6433500567565415381) removed

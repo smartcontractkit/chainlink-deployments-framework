@@ -9,32 +9,64 @@
 {{- if $severity }} {{ severitySymbol $severity }} **{{ $severity }}**{{ end -}}
 {{- if $risk }} {{ riskSymbol $risk }} risk: **{{ $risk }}**{{ end }}
 
-**Target:** `{{ .To }}`
+{{- /* Raw HTML tables must not contain blank lines (GitHub ends HTML blocks there) */}}
+
+<table>
+<tr><th align="left">Target</th><td><code>{{ htmlEscape .To }}</code></td></tr>
+{{- range txDetails . }}
+<tr><th align="left">{{ .Name }}</th><td>{{ .Value }}</td></tr>
+{{- end }}
+</table>
 
 {{- if .Inputs }}
 
 **Inputs:**
-{{ range .Inputs }}
+
+<table>
+<tr><th align="left">Parameter</th><th align="left">Value</th></tr>
+{{- range .Inputs }}
 {{ template "parameter" . }}
 {{- end }}
-{{ end -}}
+</table>
+{{- end }}
 
 {{- if .Outputs }}
 
 **Outputs:**
-{{ range .Outputs }}
+
+<table>
+<tr><th align="left">Parameter</th><th align="left">Value</th></tr>
+{{- range .Outputs }}
 {{ template "parameter" . }}
 {{- end }}
-{{ end -}}
+</table>
+{{- end }}
+
+{{- /* Solana accounts */ -}}
+{{- with solanaAccounts . }}
+
+**Accounts:**
+
+<table>
+<tr><th>#</th><th align="left">Account</th><th align="left">Role</th><th align="left">Input</th></tr>
+{{- range . }}
+<tr><td>{{ .Index }}</td><td><code>{{ htmlEscape .PubKey }}</code></td><td>{{ accountRole . }}</td><td>{{ joinEscaped .Inputs ", " }}</td></tr>
+{{- end }}
+</table>
+{{- end }}
 
 {{- /* Diff annotations (old -> new changes) */ -}}
 {{- with diffAnnotations .Annotations }}
 
 **Changes:**
-{{ range . }}
-- {{ renderDiff . }}
+
+<table>
+<tr><th align="left">Field</th><th align="left">Old</th><th align="left">New</th></tr>
+{{- range . }}{{ $sides := htmlDiffSides . }}
+<tr><td>{{ htmlEscape .Field }}</td><td>{{ index $sides 0 }}</td><td>{{ index $sides 1 }}</td></tr>
 {{- end }}
-{{ end -}}
+</table>
+{{- end }}
 
 {{- /* Custom annotations (framework ones are filtered out) */ -}}
 {{ template "annotations" .Annotations }}

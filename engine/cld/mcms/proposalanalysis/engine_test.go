@@ -378,32 +378,17 @@ func TestAnalyzerEngineE2E_RunAndRenderMarkdown(t *testing.T) {
 		"<summary><h3>Batch 1 — ethereum-testnet-sepolia (<code>16015286601757825753</code>)</h3></summary>\n\n\n" +
 		"#### Call 1\n\n" +
 		"- [ ] `native_transfer`\n\n" +
-		"**Target:** `0x1234567890123456789012345678901234567890`\n\n" +
+		"<table>\n" +
+		"<tr><th align=\"left\">Target</th><td><code>0x1234567890123456789012345678901234567890</code></td></tr>\n" +
+		"<tr><th align=\"left\">Value</th><td><code>1,000,000,000,000,000,000</code></td></tr>\n" +
+		"</table>\n\n" +
 		"**Inputs:**\n\n" +
-		"- **`recipient`** (`AddressField`):\n" +
-		"  <details open>\n" +
-		"  <summary>Value</summary>\n" +
-		"\n" +
-		"  ```text\n" +
-		"  0x1234567890123456789012345678901234567890\n" +
-		"  ```\n" +
-		"  </details>\n" +
-		"- **`amount_wei`** (`SimpleField`):\n" +
-		"  <details open>\n" +
-		"  <summary>Value</summary>\n" +
-		"\n" +
-		"  ```text\n" +
-		"  1000000000000000000\n" +
-		"  ```\n" +
-		"  </details>\n" +
-		"- **`amount_eth`** (`SimpleField`):\n" +
-		"  <details open>\n" +
-		"  <summary>Value</summary>\n" +
-		"\n" +
-		"  ```text\n" +
-		"  1.000000000000000000\n" +
-		"  ```\n" +
-		"  </details>\n\n\n" +
+		"<table>\n" +
+		"<tr><th align=\"left\">Parameter</th><th align=\"left\">Value</th></tr>\n" +
+		"<tr><td><b>recipient</b><br><sub>AddressField</sub></td><td><code>0x1234567890123456789012345678901234567890</code></td></tr>\n" +
+		"<tr><td><b>amount_wei</b><br><sub>SimpleField</sub></td><td><code>1000000000000000000</code></td></tr>\n" +
+		"<tr><td><b>amount_eth</b><br><sub>SimpleField</sub></td><td><code>1.000000000000000000</code></td></tr>\n" +
+		"</table>\n\n" +
 		"</details>\n"
 	humanReadable, _, _ := strings.Cut(out.String(), "\n\n<details>\n<summary>JSON</summary>")
 	require.Equal(t, expected, humanReadable)
