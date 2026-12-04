@@ -5,9 +5,7 @@
 <summary><h3>Batch 1 — ethereum-mainnet (<code>5009297550715157269</code>)</h3></summary>
 
 
-#### Call 1
-
-- [ ] **LockReleaseTokenPool 1.5.1** `applyChainUpdates`
+### Call 1 — LockReleaseTokenPool 1.5.1 :: `applyChainUpdates`
 
 <table>
 <tr><th align="left">Target</th><td><code>0x1234567890abcdef1234567890abcdef12345678</code></td></tr>
@@ -17,8 +15,8 @@
 
 <table>
 <tr><th align="left">Parameter</th><th align="left">Value</th></tr>
-<tr><td><b>remoteChainSelectorsToRemove</b><br><sub>uint64[]</sub></td><td><code>&lt;nil&gt;</code></td></tr>
-<tr><td><b>chainsToAdd</b><br><sub>tuple[]</sub></td><td><code>(decoded)</code></td></tr>
+<tr><td><b>remoteChainSelectorsToRemove</b> <sub><code>uint64[]</code></sub></td><td><code>&lt;nil&gt;</code></td></tr>
+<tr><td><b>chainsToAdd</b> <sub><code>tuple[]</code></sub></td><td><code>(decoded)</code></td></tr>
 </table>
 
 **Changes:**
@@ -39,9 +37,10 @@ _Annotations:_
 - ccip.rate_limiter: inbound from bsc-mainnet: rate limiter enabled
 
 
-#### Call 2
+### Call 2 — BurnMintTokenPool 1.5.1 :: `applyChainUpdates`
 
-- [ ] **BurnMintTokenPool 1.5.1** `applyChainUpdates` ⚠ **warning** 🟡 risk: **medium**
+> [!WARNING]
+> Severity: **warning** · Risk: **medium**
 
 <table>
 <tr><th align="left">Target</th><td><code>0xabcdefabcdefabcdefabcdefabcdefabcdefabcd</code></td></tr>
@@ -51,8 +50,8 @@ _Annotations:_
 
 <table>
 <tr><th align="left">Parameter</th><th align="left">Value</th></tr>
-<tr><td><b>remoteChainSelectorsToRemove</b><br><sub>uint64[]</sub></td><td><table><tr><td>0</td><td><code>3734025351759498498</code></td></tr></table></td></tr>
-<tr><td><b>chainsToAdd</b><br><sub>tuple[]</sub></td><td><code>&lt;nil&gt;</code></td></tr>
+<tr><td><b>remoteChainSelectorsToRemove</b> <sub><code>uint64[]</code></sub></td><td><table><tr><td>0</td><td><code>3734025351759498498</code></td></tr></table></td></tr>
+<tr><td><b>chainsToAdd</b> <sub><code>tuple[]</code></sub></td><td><code>&lt;nil&gt;</code></td></tr>
 </table>
 
 _Annotations:_

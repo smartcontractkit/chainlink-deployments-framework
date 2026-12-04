@@ -45,7 +45,7 @@ func htmlValueNode(n valueNode) string {
 		for _, f := range n.Fields {
 			name := "<b>" + html.EscapeString(f.Name) + "</b>"
 			if f.Type != "" {
-				name += "<br><sub>" + htmlType(f.Type) + "</sub>"
+				name += htmlTypeTag(f.Type)
 			}
 			fmt.Fprintf(&b, "<tr><td>%s</td><td>%s</td></tr>", name, htmlValueNode(f.Value))
 		}
@@ -151,9 +151,33 @@ func accountRole(a solanaAccount) string {
 
 func htmlEscape(s string) string { return html.EscapeString(s) }
 
-// htmlType escapes a type name and lets long tuple types wrap after commas.
-func htmlType(s string) string {
-	return strings.ReplaceAll(html.EscapeString(s), ",", ",<wbr>")
+// maxInlineTypeLen is the longest type shown next to its name. GitHub's <sub>
+// has line-height 0, so a wrapping type would overlap the name.
+const maxInlineTypeLen = 30
+
+// htmlTypeTag renders a type after a name: small inline code, or on its own
+// line when long. GitHub drops <wbr> and wraps code only at spaces, so long
+// types get a space after each comma.
+func htmlTypeTag(s string) string {
+	if len(s) > maxInlineTypeLen {
+		return "<br><code>" + strings.ReplaceAll(html.EscapeString(s), ",", ", ") + "</code>"
+	}
+
+	return " <sub><code>" + html.EscapeString(s) + "</code></sub>"
+}
+
+// alertKind maps severity and risk to a GitHub alert type, or "" for none.
+func alertKind(severity, risk any) string {
+	switch {
+	case severity == string(annotation.SeverityError) || risk == string(annotation.RiskHigh):
+		return "CAUTION"
+	case severity == string(annotation.SeverityWarning) || risk == string(annotation.RiskMedium):
+		return "WARNING"
+	case severity != nil || risk != nil:
+		return "NOTE"
+	}
+
+	return ""
 }
 
 // mdEscapeHTML escapes "&" and "<", enough to keep HTML out of markdown text.

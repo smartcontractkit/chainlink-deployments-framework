@@ -4,13 +4,14 @@
 {{- $severity := annotation .Annotations "cld.severity" -}}
 {{- $risk := annotation .Annotations "cld.risk" -}}
 
-{{- /* Checkbox line: contract info, method name, severity, risk */ -}}
-- [ ]{{ if .ContractType }} **{{ .ContractType }}{{ if .ContractVersion }} {{ .ContractVersion }}{{ end }}**{{ end }} `{{ .Name }}`
-{{- if $severity }} {{ severitySymbol $severity }} **{{ $severity }}**{{ end -}}
-{{- if $risk }} {{ riskSymbol $risk }} risk: **{{ $risk }}**{{ end }}
+{{- /* Severity and risk as a colored GitHub alert */ -}}
+{{- with alertKind $severity $risk -}}
+> [!{{ . }}]
+> {{ if $severity }}Severity: **{{ $severity }}**{{ end }}{{ if and $severity $risk }} · {{ end }}{{ if $risk }}Risk: **{{ $risk }}**{{ end }}
 
-{{- /* Raw HTML tables must not contain blank lines (GitHub ends HTML blocks there) */}}
+{{ end -}}
 
+{{- /* Raw HTML tables must not contain blank lines (GitHub ends HTML blocks there) */ -}}
 <table>
 <tr><th align="left">Target</th><td><code>{{ htmlEscape .To }}</code></td></tr>
 {{- range txDetails . }}

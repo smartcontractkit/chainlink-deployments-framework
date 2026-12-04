@@ -9,9 +9,10 @@
 _Annotations:_
 - batch.note: first batch
 
-#### Call 1
+### Call 1 — OnRamp v1.5.0 :: `setRateLimiterConfig`
 
-- [ ] **OnRamp v1.5.0** `setRateLimiterConfig` ⚠ **warning** 🔴 risk: **high**
+> [!CAUTION]
+> Severity: **warning** · Risk: **high**
 
 <table>
 <tr><th align="left">Target</th><td><code>0x1111111111111111111111111111111111111111</code></td></tr>
@@ -23,11 +24,11 @@ _Annotations:_
 
 <table>
 <tr><th align="left">Parameter</th><th align="left">Value</th></tr>
-<tr><td><b>target</b><br><sub>address</sub><br><i>label: destination contract</i></td><td><code>0xAbCdEf1234567890abcdef1234567890abcdef12</code></td></tr>
-<tr><td><b>amount</b><br><sub>uint256</sub></td><td><code>1,000,000,000,000,000,000</code></td></tr>
-<tr><td><b>enabled</b><br><sub>bool</sub></td><td><code>true</code></td></tr>
-<tr><td><b>proof</b><br><sub>bytes</sub></td><td><code>0xdeadbeef</code></td></tr>
-<tr><td><b>destChainConfigArgs</b><br><sub>((uint64,<wbr>(bool,<wbr>uint16,<wbr>uint32,<wbr>uint32,<wbr>uint32,<wbr>uint8,<wbr>uint8,<wbr>uint16,<wbr>uint32,<wbr>uint16,<wbr>uint16,<wbr>bytes4,<wbr>bool,<wbr>uint16,<wbr>uint32,<wbr>uint32,<wbr>uint64,<wbr>uint32,<wbr>uint32))[])</sub><br><i>note: multi-chain destination configuration</i></td><td><table><tr><td>0</td><td><table><tr><td><b>DestChainSelector</b></td><td><code>aptos-testnet (743186221051783445)</code></td></tr><tr><td><b>DestChainConfig</b></td><td><table><tr><td><b>IsEnabled</b></td><td><code>true</code></td></tr><tr><td><b>MaxNumberOfTokensPerMsg</b></td><td><code>1</code></td></tr><tr><td><b>MaxDataBytes</b></td><td><code>30000</code></td></tr><tr><td><b>DestGasPerPayloadByteBase</b></td><td><code>0</code></td></tr><tr><td><b>DestDataAvailabilityMultiplierBps</b></td><td><code>0</code></td></tr><tr><td><b>ChainFamilySelector</b></td><td><code>0xac77ffec</code></td></tr><tr><td><b>GasMultiplierWeiPerEth</b></td><td><code>1100000000000000000</code></td></tr></table></td></tr></table></td></tr><tr><td>1</td><td><table><tr><td><b>DestChainSelector</b></td><td><code>sui-testnet (9762610643973837292)</code></td></tr><tr><td><b>DestChainConfig</b></td><td><table><tr><td><b>IsEnabled</b></td><td><code>true</code></td></tr><tr><td><b>MaxNumberOfTokensPerMsg</b></td><td><code>1</code></td></tr><tr><td><b>MaxDataBytes</b></td><td><code>16000</code></td></tr><tr><td><b>DestGasPerPayloadByteBase</b></td><td><code>16</code></td></tr><tr><td><b>DestDataAvailabilityMultiplierBps</b></td><td><code>1</code></td></tr><tr><td><b>ChainFamilySelector</b></td><td><code>0xc4e05953</code></td></tr><tr><td><b>GasMultiplierWeiPerEth</b></td><td><code>1100000000000000000</code></td></tr></table></td></tr></table></td></tr></table></td></tr>
+<tr><td><b>target</b> <sub><code>address</code></sub><br><i>label: destination contract</i></td><td><code>0xAbCdEf1234567890abcdef1234567890abcdef12</code></td></tr>
+<tr><td><b>amount</b> <sub><code>uint256</code></sub></td><td><code>1,000,000,000,000,000,000</code></td></tr>
+<tr><td><b>enabled</b> <sub><code>bool</code></sub></td><td><code>true</code></td></tr>
+<tr><td><b>proof</b> <sub><code>bytes</code></sub></td><td><code>0xdeadbeef</code></td></tr>
+<tr><td><b>destChainConfigArgs</b><br><code>((uint64, (bool, uint16, uint32, uint32, uint32, uint8, uint8, uint16, uint32, uint16, uint16, bytes4, bool, uint16, uint32, uint32, uint64, uint32, uint32))[])</code><br><i>note: multi-chain destination configuration</i></td><td><table><tr><td>0</td><td><table><tr><td><b>DestChainSelector</b></td><td><code>aptos-testnet (743186221051783445)</code></td></tr><tr><td><b>DestChainConfig</b></td><td><table><tr><td><b>IsEnabled</b></td><td><code>true</code></td></tr><tr><td><b>MaxNumberOfTokensPerMsg</b></td><td><code>1</code></td></tr><tr><td><b>MaxDataBytes</b></td><td><code>30000</code></td></tr><tr><td><b>DestGasPerPayloadByteBase</b></td><td><code>0</code></td></tr><tr><td><b>DestDataAvailabilityMultiplierBps</b></td><td><code>0</code></td></tr><tr><td><b>ChainFamilySelector</b></td><td><code>0xac77ffec</code></td></tr><tr><td><b>GasMultiplierWeiPerEth</b></td><td><code>1100000000000000000</code></td></tr></table></td></tr></table></td></tr><tr><td>1</td><td><table><tr><td><b>DestChainSelector</b></td><td><code>sui-testnet (9762610643973837292)</code></td></tr><tr><td><b>DestChainConfig</b></td><td><table><tr><td><b>IsEnabled</b></td><td><code>true</code></td></tr><tr><td><b>MaxNumberOfTokensPerMsg</b></td><td><code>1</code></td></tr><tr><td><b>MaxDataBytes</b></td><td><code>16000</code></td></tr><tr><td><b>DestGasPerPayloadByteBase</b></td><td><code>16</code></td></tr><tr><td><b>DestDataAvailabilityMultiplierBps</b></td><td><code>1</code></td></tr><tr><td><b>ChainFamilySelector</b></td><td><code>0xc4e05953</code></td></tr><tr><td><b>GasMultiplierWeiPerEth</b></td><td><code>1100000000000000000</code></td></tr></table></td></tr></table></td></tr></table></td></tr>
 </table>
 
 **Changes:**
@@ -41,9 +42,7 @@ _Annotations:_
 - ccip.lane: ethereum -> arbitrum
 
 
-#### Call 2
-
-- [ ] **ERC20** `transfer`
+### Call 2 — ERC20 :: `transfer`
 
 <table>
 <tr><th align="left">Target</th><td><code>0x2222222222222222222222222222222222222222</code></td></tr>
@@ -53,8 +52,8 @@ _Annotations:_
 
 <table>
 <tr><th align="left">Parameter</th><th align="left">Value</th></tr>
-<tr><td><b>to</b><br><sub>address</sub></td><td><code>0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef</code></td></tr>
-<tr><td><b>value</b><br><sub>uint256</sub></td><td><code>500</code></td></tr>
+<tr><td><b>to</b> <sub><code>address</code></sub></td><td><code>0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef</code></td></tr>
+<tr><td><b>value</b> <sub><code>uint256</code></sub></td><td><code>500</code></td></tr>
 </table>
 
 _Annotations:_
@@ -67,9 +66,7 @@ _Annotations:_
 <summary><h3>Batch 2 — binance_smart_chain-testnet (<code>13264668187771770619</code>)</h3></summary>
 
 
-#### Call 1
-
-- [ ] `pause`
+### Call 1 — `pause`
 
 <table>
 <tr><th align="left">Target</th><td><code>0x3333333333333333333333333333333333333333</code></td></tr>
@@ -81,9 +78,7 @@ _Annotations:_
 <summary><h3>Batch 3 — solana-devnet (<code>16423721717087811551</code>)</h3></summary>
 
 
-#### Call 1
-
-- [ ] **TestReceiver 2.1.0** `ApproveSender`
+### Call 1 — TestReceiver 2.1.0 :: `ApproveSender`
 
 <table>
 <tr><th align="left">Target</th><td><code>CbYiUaBi9nx1m3XhADWTdPoN25zeg5qDFBpbEfWKmrCL</code></td></tr>
@@ -94,9 +89,9 @@ _Annotations:_
 
 <table>
 <tr><th align="left">Parameter</th><th align="left">Value</th></tr>
-<tr><td><b>Params</b><br><sub>example_ccip_receiver_v2.SenderParams</sub></td><td><table><tr><td><b>chain_selector</b></td><td><code>3016212468291539606</code></td></tr><tr><td><b>remote_sender</b></td><td><code>0x000000000000000000000000c6e670b7027978670d949d34784375f9b6d13f67</code></td></tr></table></td></tr>
-<tr><td><b>Config</b><br><sub>solana.PublicKey</sub></td><td><code>8uRiAeyAYax6guFgTNhQ9FaboxttBri23zjKfu9ee8VX</code></td></tr>
-<tr><td><b>Authority</b><br><sub>solana.PublicKey</sub></td><td><code>GoFoFfEDgALWRTw5dSY3VZQSwbFpvBEhDv1sFAWzYpbf</code></td></tr>
+<tr><td><b>Params</b><br><code>example_ccip_receiver_v2.SenderParams</code></td><td><table><tr><td><b>chain_selector</b></td><td><code>3016212468291539606</code></td></tr><tr><td><b>remote_sender</b></td><td><code>0x000000000000000000000000c6e670b7027978670d949d34784375f9b6d13f67</code></td></tr></table></td></tr>
+<tr><td><b>Config</b> <sub><code>solana.PublicKey</code></sub></td><td><code>8uRiAeyAYax6guFgTNhQ9FaboxttBri23zjKfu9ee8VX</code></td></tr>
+<tr><td><b>Authority</b> <sub><code>solana.PublicKey</code></sub></td><td><code>GoFoFfEDgALWRTw5dSY3VZQSwbFpvBEhDv1sFAWzYpbf</code></td></tr>
 </table>
 
 **Accounts:**

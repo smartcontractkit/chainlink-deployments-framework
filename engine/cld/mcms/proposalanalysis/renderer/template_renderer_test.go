@@ -69,9 +69,7 @@ func TestNewMarkdownRenderer(t *testing.T) {
 	assert.Contains(t, out, "<details>")
 	assert.Contains(t, out, "Batch 1")
 	assert.Contains(t, out, "5009297550715157269")
-	assert.Contains(t, out, "**ERC20 v1.0.0**")
-	assert.Contains(t, out, "`transfer`")
-	assert.Contains(t, out, "- [ ]")
+	assert.Contains(t, out, "### Call 1 — ERC20 v1.0.0 :: `transfer`")
 	assert.Contains(t, out, "0x1111111111111111111111111111111111111111")
 	assert.Contains(t, out, "<b>amount</b>")
 	assert.Contains(t, out, "<b>recipient</b>")
@@ -476,10 +474,7 @@ func TestRenderSeverityAndRisk_Markdown(t *testing.T) {
 	require.NoError(t, err)
 	out := renderToString(t, r, RenderRequest{}, proposal)
 
-	assert.Contains(t, out, "⚠")
-	assert.Contains(t, out, "**warning**")
-	assert.Contains(t, out, "🔴")
-	assert.Contains(t, out, "**high**")
+	assert.Contains(t, out, "> [!CAUTION]\n> Severity: **warning** · Risk: **high**")
 	assert.Contains(t, out, "ccip.lane: ethereum -> arbitrum")
 	assert.NotContains(t, out, "cld.severity:")
 	assert.NotContains(t, out, "cld.risk:")
@@ -630,4 +625,14 @@ func TestAnnotationsRenderedInOutput(t *testing.T) {
 	out := renderToString(t, r, RenderRequest{}, proposal)
 
 	assert.Contains(t, out, "destination contract")
+}
+
+func TestAlertKind(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "CAUTION", alertKind("warning", "high"))
+	assert.Equal(t, "CAUTION", alertKind("error", nil))
+	assert.Equal(t, "WARNING", alertKind("warning", "low"))
+	assert.Equal(t, "NOTE", alertKind("info", nil))
+	assert.Empty(t, alertKind(nil, nil))
 }
