@@ -5,7 +5,7 @@
 
 {{- /* Calls within the batch */ -}}
 {{- range $i, $call := .Calls }}
-#### Call {{ add $i 1 }}
+### Call {{ add $i 1 }} — {{ with $call.ContractType }}{{ mdEscapeHTML . }}{{ with $call.ContractVersion }} {{ mdEscapeHTML . }}{{ end }} :: {{ end }}`{{ $call.Name }}`
 
 {{ template "call" $call }}
 {{ end -}}

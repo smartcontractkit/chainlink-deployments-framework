@@ -43,6 +43,19 @@ func defaultFuncMap() template.FuncMap {
 		"riskSymbol":            riskSymbol,
 		"timelockActionBadge":   timelockActionBadge,
 		"add":                   func(a, b int) int { return a + b },
+		"analysisJSON":          analysisJSONBlock,
+		"htmlEscape":            htmlEscape,
+		"htmlTypeTag":           htmlTypeTag,
+		"alertKind":             alertKind,
+		"mdEscapeHTML":          mdEscapeHTML,
+		"htmlCode":              htmlCode,
+		"htmlValue":             htmlValue,
+		"isNestedParam":         isNestedParam,
+		"htmlDiffSides":         htmlDiffSides,
+		"joinEscaped":           joinEscaped,
+		"txDetails":             txDetails,
+		"solanaAccounts":        solanaAccounts,
+		"accountRole":           accountRole,
 	}
 }
 

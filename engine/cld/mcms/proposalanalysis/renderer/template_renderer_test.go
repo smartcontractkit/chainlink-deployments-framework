@@ -69,12 +69,10 @@ func TestNewMarkdownRenderer(t *testing.T) {
 	assert.Contains(t, out, "<details>")
 	assert.Contains(t, out, "Batch 1")
 	assert.Contains(t, out, "5009297550715157269")
-	assert.Contains(t, out, "**ERC20 v1.0.0**")
-	assert.Contains(t, out, "`transfer`")
-	assert.Contains(t, out, "- [ ]")
+	assert.Contains(t, out, "### Call 1 — ERC20 v1.0.0 :: `transfer`")
 	assert.Contains(t, out, "0x1111111111111111111111111111111111111111")
-	assert.Contains(t, out, "**`amount`**")
-	assert.Contains(t, out, "**`recipient`**")
+	assert.Contains(t, out, "<b>amount</b>")
+	assert.Contains(t, out, "<b>recipient</b>")
 }
 
 func TestNoTitleWithoutRequest(t *testing.T) {
@@ -476,10 +474,7 @@ func TestRenderSeverityAndRisk_Markdown(t *testing.T) {
 	require.NoError(t, err)
 	out := renderToString(t, r, RenderRequest{}, proposal)
 
-	assert.Contains(t, out, "⚠")
-	assert.Contains(t, out, "**warning**")
-	assert.Contains(t, out, "🔴")
-	assert.Contains(t, out, "**high**")
+	assert.Contains(t, out, "> [!CAUTION]\n> Severity: **warning** · Risk: **high**")
 	assert.Contains(t, out, "ccip.lane: ethereum -> arbitrum")
 	assert.NotContains(t, out, "cld.severity:")
 	assert.NotContains(t, out, "cld.risk:")
@@ -505,6 +500,8 @@ func TestWithTemplateFuncs_OverridesBuiltIn(t *testing.T) {
 	})
 
 	out := renderToString(t, r, RenderRequest{}, proposal)
+	// The JSON block keeps the built-in formatting.
+	out, _, _ = strings.Cut(out, "<summary>JSON</summary>")
 	assert.Contains(t, out, "CUSTOM")
 	assert.NotContains(t, out, "42")
 }
@@ -529,9 +526,9 @@ func TestRenderCallOutputs(t *testing.T) {
 	out := renderToString(t, r, RenderRequest{}, proposal)
 
 	assert.Contains(t, out, "**Outputs:**")
-	assert.Contains(t, out, "**`rate`**")
+	assert.Contains(t, out, "<b>rate</b>")
 	assert.Contains(t, out, "500")
-	assert.Contains(t, out, "**`active`**")
+	assert.Contains(t, out, "<b>active</b>")
 	assert.Contains(t, out, "true")
 }
 
@@ -553,8 +550,8 @@ func TestRenderDiff_Markdown(t *testing.T) {
 	out := renderToString(t, r, RenderRequest{}, proposal)
 
 	assert.Contains(t, out, "**Changes:**")
-	assert.Contains(t, out, "**outbound.capacity:** ~~0~~ -> **1,000,000**")
-	assert.Contains(t, out, "**inbound.rate:** ~~100~~ -> **500**")
+	assert.Contains(t, out, "<tr><td>outbound.capacity</td><td><code>0</code></td><td><code>1,000,000</code></td></tr>")
+	assert.Contains(t, out, "<tr><td>inbound.rate</td><td><code>100</code></td><td><code>500</code></td></tr>")
 }
 
 func TestDiffFuncmap(t *testing.T) {
@@ -628,4 +625,14 @@ func TestAnnotationsRenderedInOutput(t *testing.T) {
 	out := renderToString(t, r, RenderRequest{}, proposal)
 
 	assert.Contains(t, out, "destination contract")
+}
+
+func TestAlertKind(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "CAUTION", alertKind("warning", "high"))
+	assert.Equal(t, "CAUTION", alertKind("error", nil))
+	assert.Equal(t, "WARNING", alertKind("warning", "low"))
+	assert.Equal(t, "NOTE", alertKind("info", nil))
+	assert.Empty(t, alertKind(nil, nil))
 }
