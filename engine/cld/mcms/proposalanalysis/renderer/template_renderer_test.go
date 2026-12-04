@@ -505,6 +505,8 @@ func TestWithTemplateFuncs_OverridesBuiltIn(t *testing.T) {
 	})
 
 	out := renderToString(t, r, RenderRequest{}, proposal)
+	// The JSON block keeps the built-in formatting.
+	out, _, _ = strings.Cut(out, "<summary>JSON</summary>")
 	assert.Contains(t, out, "CUSTOM")
 	assert.NotContains(t, out, "42")
 }

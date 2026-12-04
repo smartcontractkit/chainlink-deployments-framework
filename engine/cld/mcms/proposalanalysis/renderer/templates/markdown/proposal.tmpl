@@ -29,4 +29,13 @@
 _No batch operations._
 {{ end -}}
 
+{{- /* For tools such as signing CLIs */}}
+
+<details>
+<summary>JSON</summary>
+
+{{ analysisJSON .Request .Proposal }}
+</details>
+
+
 {{- end -}}

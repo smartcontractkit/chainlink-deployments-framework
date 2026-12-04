@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -404,7 +405,8 @@ func TestAnalyzerEngineE2E_RunAndRenderMarkdown(t *testing.T) {
 		"  ```\n" +
 		"  </details>\n\n\n" +
 		"</details>\n"
-	require.Equal(t, expected, out.String())
+	humanReadable, _, _ := strings.Cut(out.String(), "\n\n<details>\n<summary>JSON</summary>")
+	require.Equal(t, expected, humanReadable)
 }
 
 func TestAnalyzerEngineRenderTo_MarkdownPreservesLargeJSONNumber(t *testing.T) {

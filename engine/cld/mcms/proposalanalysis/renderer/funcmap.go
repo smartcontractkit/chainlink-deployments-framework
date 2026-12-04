@@ -43,6 +43,7 @@ func defaultFuncMap() template.FuncMap {
 		"riskSymbol":            riskSymbol,
 		"timelockActionBadge":   timelockActionBadge,
 		"add":                   func(a, b int) int { return a + b },
+		"analysisJSON":          analysisJSONBlock,
 	}
 }
 
