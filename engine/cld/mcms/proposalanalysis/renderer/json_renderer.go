@@ -113,6 +113,7 @@ type jsonAnnotation struct {
 	Name       string    `json:"name"`
 	Type       string    `json:"type"`
 	Value      string    `json:"value"`
+	Path       string    `json:"path,omitempty"`
 	Diff       *jsonDiff `json:"diff,omitempty"`
 	AnalyzerID string    `json:"analyzerId,omitempty"`
 }
@@ -154,6 +155,9 @@ func toJSONAnnotations(anns annotation.Annotations) []jsonAnnotation {
 			ja.Value = ja.Diff.Old + " -> " + ja.Diff.New
 		} else {
 			ja.Value = formatAnnotationValue(a.Value())
+			if pv, ok := a.Value().(annotation.PathValue); ok {
+				ja.Path = pv.Path
+			}
 		}
 		out = append(out, ja)
 	}

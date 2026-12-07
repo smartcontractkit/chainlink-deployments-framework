@@ -29,13 +29,83 @@ func isNestedParam(param analyzer.AnalyzedParameter) bool {
 
 // htmlValue renders a struct or array as nested tables.
 func htmlValue(param analyzer.AnalyzedParameter) string {
-	return htmlValueNode(paramValueTree(param))
+	placed, _ := splitParamAnnotations(param)
+
+	return htmlValueNode(paramValueTree(param), "", placed)
 }
 
-func htmlValueNode(n valueNode) string {
+// htmlLeafNote renders the path annotations about a whole leaf parameter, to
+// follow its value.
+func htmlLeafNote(param analyzer.AnalyzedParameter) string {
+	placed, _ := splitParamAnnotations(param)
+
+	return htmlPlaced(placed[""])
+}
+
+// paramNotes returns the parameter annotations that are not placed next to a
+// value by htmlValue or htmlLeafNote.
+func paramNotes(param analyzer.AnalyzedParameter) annotation.Annotations {
+	_, rest := splitParamAnnotations(param)
+
+	return rest
+}
+
+// splitParamAnnotations separates the annotations whose path names a leaf of
+// the parameter value, keyed by that path, from the rest.
+func splitParamAnnotations(param analyzer.AnalyzedParameter) (map[string][]string, annotation.Annotations) {
+	leaves := map[string]bool{}
+	collectLeafPaths(paramValueTree(param), "", leaves)
+
+	placed := map[string][]string{}
+	var rest annotation.Annotations
+	for _, a := range param.Annotations() {
+		pv, ok := a.Value().(annotation.PathValue)
+		if !ok || isFrameworkAnnotation(a.Name()) || !leaves[pv.Path] {
+			rest = append(rest, a)
+			continue
+		}
+		placed[pv.Path] = append(placed[pv.Path], formatValue(pv.Value))
+	}
+
+	return placed, rest
+}
+
+func collectLeafPaths(n valueNode, path string, out map[string]bool) {
 	switch n.Kind {
 	case valueKindLeaf:
-		return htmlCode(n.Leaf)
+		out[path] = true
+	case valueKindStruct:
+		for _, f := range n.Fields {
+			collectLeafPaths(f.Value, fieldPath(path, f.Name), out)
+		}
+	case valueKindArray:
+		for i, item := range n.Items {
+			collectLeafPaths(item, fmt.Sprintf("%s[%d]", path, i), out)
+		}
+	}
+}
+
+func fieldPath(path, name string) string {
+	if path == "" {
+		return name
+	}
+
+	return path + "." + name
+}
+
+// htmlPlaced renders annotations placed next to a value.
+func htmlPlaced(values []string) string {
+	if len(values) == 0 {
+		return ""
+	}
+
+	return " <sub>" + html.EscapeString(strings.Join(values, " · ")) + "</sub>"
+}
+
+func htmlValueNode(n valueNode, path string, placed map[string][]string) string {
+	switch n.Kind {
+	case valueKindLeaf:
+		return htmlCode(n.Leaf) + htmlPlaced(placed[path])
 	case valueKindStruct:
 		if len(n.Fields) == 0 {
 			return "<code>{}</code>"
@@ -47,7 +117,7 @@ func htmlValueNode(n valueNode) string {
 			if f.Type != "" {
 				name += htmlTypeTag(f.Type)
 			}
-			fmt.Fprintf(&b, "<tr><td>%s</td><td>%s</td></tr>", name, htmlValueNode(f.Value))
+			fmt.Fprintf(&b, "<tr><td>%s</td><td>%s</td></tr>", name, htmlValueNode(f.Value, fieldPath(path, f.Name), placed))
 		}
 		b.WriteString("</table>")
 
@@ -59,7 +129,7 @@ func htmlValueNode(n valueNode) string {
 		var b strings.Builder
 		b.WriteString("<table>")
 		for i, item := range n.Items {
-			fmt.Fprintf(&b, "<tr><td>%d</td><td>%s</td></tr>", i, htmlValueNode(item))
+			fmt.Fprintf(&b, "<tr><td>%d</td><td>%s</td></tr>", i, htmlValueNode(item, fmt.Sprintf("%s[%d]", path, i), placed))
 		}
 		b.WriteString("</table>")
 

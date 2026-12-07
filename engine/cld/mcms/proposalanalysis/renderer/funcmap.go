@@ -50,6 +50,8 @@ func defaultFuncMap() template.FuncMap {
 		"mdEscapeHTML":          mdEscapeHTML,
 		"htmlCode":              htmlCode,
 		"htmlValue":             htmlValue,
+		"htmlLeafNote":          htmlLeafNote,
+		"paramNotes":            paramNotes,
 		"isNestedParam":         isNestedParam,
 		"htmlDiffSides":         htmlDiffSides,
 		"joinEscaped":           joinEscaped,
@@ -133,6 +135,14 @@ func indentLines(s, prefix string) string {
 
 // formatAnnotationValue formats an annotation's value for display.
 func formatAnnotationValue(v any) string {
+	if pv, ok := v.(annotation.PathValue); ok {
+		if pv.Path == "" {
+			return formatValue(pv.Value)
+		}
+
+		return pv.Path + " → " + formatValue(pv.Value)
+	}
+
 	return formatValue(v)
 }
 
