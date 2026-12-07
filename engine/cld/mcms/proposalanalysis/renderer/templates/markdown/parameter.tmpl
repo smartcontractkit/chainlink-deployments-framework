@@ -1,5 +1,5 @@
 {{- define "parameter" -}}
 <tr><td><b>{{ htmlEscape .Name }}</b>{{ htmlTypeTag .Type }}
-{{- range .Annotations }}{{ if not (isFrameworkAnnotation .Name) }}<br><i>{{ if .Name }}{{ htmlEscape .Name }}: {{ end }}{{ htmlEscape (formatAnnotationValue .Value) }}</i>{{ end }}{{ end -}}
-</td><td>{{ if isNestedParam . }}{{ htmlValue . }}{{ else }}{{ htmlCode (formatParam .) }}{{ end }}</td></tr>
+{{- range paramNotes . }}{{ if not (isFrameworkAnnotation .Name) }}<br><i>{{ if .Name }}{{ htmlEscape .Name }}: {{ end }}{{ htmlEscape (formatAnnotationValue .Value) }}</i>{{ end }}{{ end -}}
+</td><td>{{ if isNestedParam . }}{{ htmlValue . }}{{ else }}{{ htmlCode (formatParam .) }}{{ htmlLeafNote . }}{{ end }}</td></tr>
 {{- end -}}

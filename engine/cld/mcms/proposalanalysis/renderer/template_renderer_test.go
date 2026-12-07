@@ -636,3 +636,41 @@ func TestAlertKind(t *testing.T) {
 	assert.Equal(t, "NOTE", alertKind("info", nil))
 	assert.Empty(t, alertKind(nil, nil))
 }
+
+func TestPathAnnotationsRenderedNextToValues(t *testing.T) {
+	t.Parallel()
+
+	updates := analyzer.NewAnalyzedParameterNode("onRampUpdates", "(uint64,address)[]", experimentalanalyzer.ArrayField{
+		Elements: []experimentalanalyzer.FieldValue{
+			experimentalanalyzer.StructField{Fields: []experimentalanalyzer.NamedField{
+				{Name: "DestChainSelector", Value: experimentalanalyzer.SimpleField{Value: "42"}},
+				{Name: "OnRamp", Value: experimentalanalyzer.AddressField{Value: "0x1111111111111111111111111111111111111111"}},
+			}},
+		},
+	})
+	updates.AddAnnotations(
+		annotation.NewAtPath("address", "string", "[0].OnRamp", "OnRamp 2.0.0"),
+		annotation.NewAtPath("address", "string", "[1].OnRamp", "not in the value"),
+	)
+	router := analyzer.NewAnalyzedParameterNode("router", "address", "0x2222222222222222222222222222222222222222")
+	router.AddAnnotations(annotation.NewAtPath("address", "string", "", "Router 1.2.0"))
+
+	proposal := analyzer.NewAnalyzedProposalNode(analyzer.AnalyzedBatchOperations{
+		analyzer.NewAnalyzedBatchOperationNode(1, analyzer.AnalyzedCalls{
+			analyzer.NewAnalyzedCallNode("0xaaaa", "applyRampUpdates",
+				analyzer.AnalyzedParameters{updates, router},
+				nil, nil, "", "", nil,
+			),
+		}),
+	})
+
+	r, err := NewMarkdownRenderer()
+	require.NoError(t, err)
+	out, block, _ := strings.Cut(renderToString(t, r, RenderRequest{}, proposal), "```json\n")
+
+	assert.Contains(t, out, "<code>0x1111111111111111111111111111111111111111</code> <sub>OnRamp 2.0.0</sub>")
+	assert.Contains(t, out, "<code>0x2222222222222222222222222222222222222222</code> <sub>Router 1.2.0</sub>")
+	assert.NotContains(t, out, "[0].OnRamp → OnRamp 2.0.0", "placed annotations are not repeated under the name")
+	assert.Contains(t, out, "<i>address: [1].OnRamp → not in the value</i>", "unmatched paths stay under the name")
+	assert.Contains(t, block, `"value":"[0].OnRamp → OnRamp 2.0.0","path":"[0].OnRamp"`)
+}

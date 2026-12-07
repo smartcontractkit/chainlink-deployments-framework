@@ -16,6 +16,7 @@ type (
 	Severity    = annotation.Severity
 	Risk        = annotation.Risk
 	DiffValue   = annotation.DiffValue
+	PathValue   = annotation.PathValue
 )
 
 const (
@@ -38,6 +39,12 @@ const (
 
 func NewAnnotation(name, atype string, value any) Annotation {
 	return annotation.New(name, atype, value)
+}
+
+// NewAnnotationAtPath creates an annotation about the part of a parameter at
+// path, e.g. "[0].OnRamp". See PathValue.
+func NewAnnotationAtPath(name, atype, path string, value any) Annotation {
+	return annotation.NewAtPath(name, atype, path, value)
 }
 
 func SeverityAnnotation(level Severity) Annotation {
