@@ -1,5 +1,11 @@
 # chainlink-deployments-framework
 
+## 0.132.0
+
+### Minor Changes
+
+- [#1229](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1229) [`13f3b4b`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/13f3b4b237a6149744d11e7612c231ffa66dba76) Thanks [@archseer](https://github.com/archseer)! - feat(proposalanalysis): render the proposal analysis markdown as tables with call headings, severity alerts, EVM value and calldata, and Solana account roles, and embed the analysis as JSON for tools such as signing CLIs
+
 ## 0.131.0
 
 ### Minor Changes
