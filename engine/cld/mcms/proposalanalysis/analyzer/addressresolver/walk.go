@@ -3,8 +3,12 @@ package addressresolver
 import (
 	"encoding/hex"
 	"maps"
+	"reflect"
 	"slices"
 	"strconv"
+	"strings"
+
+	solana "github.com/gagliardetto/solana-go"
 
 	experimentalanalyzer "github.com/smartcontractkit/chainlink-deployments-framework/experimental/analyzer"
 )
@@ -90,6 +94,79 @@ func walkValue(v any, path string, depth int, out *[]candidate) {
 		for i, item := range val {
 			walkValue(item, path+"["+strconv.Itoa(i)+"]", depth+1, out)
 		}
+
+	// Typed Go values, reached through YamlField. The Solana decoder puts the
+	// fields of an instruction here as they are: public keys, pointers to them,
+	// account lists and structs that hold them.
+	default:
+		walkReflect(reflect.ValueOf(v), path, depth, out)
+	}
+}
+
+// publicKeyType is the type of a Solana public key. It is an array of bytes, so
+// it needs its own case: the base58 string is the address a reviewer sees.
+var publicKeyType = reflect.TypeFor[solana.PublicKey]()
+
+// walkReflect finds addresses in a typed Go value. It reaches Solana public keys
+// inside pointers, structs, slices and maps. It uses the same path format as
+// walkValue, for example "AccountMetaSlice[0].PublicKey".
+func walkReflect(v reflect.Value, path string, depth int, out *[]candidate) {
+	if depth > maxWalkDepth || !v.IsValid() {
+		return
+	}
+
+	if v.Type() == publicKeyType {
+		if v.CanInterface() {
+			if key, ok := v.Interface().(solana.PublicKey); ok {
+				addCandidate(key.String(), path, out)
+			}
+		}
+
+		return
+	}
+
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if !v.IsNil() {
+			walkReflect(v.Elem(), path, depth+1, out)
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			field := v.Type().Field(i)
+			// An unexported field cannot be read, and the decoder reports it as
+			// "unknown" anyway.
+			if !field.IsExported() {
+				continue
+			}
+
+			walkReflect(v.Field(i), joinPath(path, field.Name), depth+1, out)
+		}
+	case reflect.Slice, reflect.Array:
+		// Plain bytes are not addresses here. A 32-byte array that is not a public
+		// key, such as a timelock ID, must not be read as one.
+		if v.Type().Elem().Kind() == reflect.Uint8 {
+			return
+		}
+
+		for i := range v.Len() {
+			walkReflect(v.Index(i), path+"["+strconv.Itoa(i)+"]", depth+1, out)
+		}
+	case reflect.Map:
+		if v.Type().Key().Kind() != reflect.String {
+			return
+		}
+
+		// Sorted, for the same reason as the map[string]any case in walkValue.
+		keys := v.MapKeys()
+		slices.SortFunc(keys, func(a, b reflect.Value) int { return strings.Compare(a.String(), b.String()) })
+
+		for _, k := range keys {
+			walkReflect(v.MapIndex(k), joinPath(path, k.String()), depth+1, out)
+		}
+	case reflect.String:
+		addCandidate(v.String(), path, out)
+	default:
+		// Numbers, booleans and the like carry no address.
 	}
 }
 
