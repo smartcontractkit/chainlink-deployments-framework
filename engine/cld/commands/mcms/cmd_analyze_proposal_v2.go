@@ -16,6 +16,7 @@ import (
 	cldfenvironment "github.com/smartcontractkit/chainlink-deployments-framework/engine/cld/environment"
 	"github.com/smartcontractkit/chainlink-deployments-framework/engine/cld/mcms/proposalanalysis"
 	proposalanalysisanalyzer "github.com/smartcontractkit/chainlink-deployments-framework/engine/cld/mcms/proposalanalysis/analyzer"
+	"github.com/smartcontractkit/chainlink-deployments-framework/engine/cld/mcms/proposalanalysis/analyzer/addressresolver"
 	analysisdecoder "github.com/smartcontractkit/chainlink-deployments-framework/engine/cld/mcms/proposalanalysis/decoder"
 	analysisrenderer "github.com/smartcontractkit/chainlink-deployments-framework/engine/cld/mcms/proposalanalysis/renderer"
 )
@@ -127,7 +128,7 @@ func runAnalyzeProposalV2(cmd *cobra.Command, cfg Config, f analyzeProposalV2Fla
 	if rendererErr := registerProposalRenderers(engine, cfg.ProposalRenderers); rendererErr != nil {
 		return rendererErr
 	}
-	if analyzerErr := registerProposalAnalyzers(engine, cfg.ProposalAnalyzers); analyzerErr != nil {
+	if analyzerErr := registerProposalAnalyzers(engine, proposalAnalyzers(cfg)); analyzerErr != nil {
 		return analyzerErr
 	}
 	rendererID := strings.TrimSpace(f.rendererID)
@@ -174,6 +175,17 @@ func runAnalyzeProposalV2(cmd *cobra.Command, cfg Config, f analyzeProposalV2Fla
 	}
 
 	return nil
+}
+
+// proposalAnalyzers returns the analyzers to register: the framework defaults,
+// then the domain's own. Setting DisableDefaultProposalAnalyzers leaves only the
+// domain's own.
+func proposalAnalyzers(cfg Config) []proposalanalysisanalyzer.BaseAnalyzer {
+	if cfg.DisableDefaultProposalAnalyzers {
+		return cfg.ProposalAnalyzers
+	}
+
+	return append(addressresolver.Analyzers(), cfg.ProposalAnalyzers...)
 }
 
 func registerProposalAnalyzers(engine proposalanalysis.AnalyzerEngine, analyzers []proposalanalysisanalyzer.BaseAnalyzer) error {

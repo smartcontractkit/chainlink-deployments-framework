@@ -1,0 +1,249 @@
+package addressresolver
+
+import (
+	"encoding/hex"
+	"strconv"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	experimentalanalyzer "github.com/smartcontractkit/chainlink-deployments-framework/experimental/analyzer"
+)
+
+func paths(cands []candidate) []string {
+	out := make([]string, 0, len(cands))
+	for _, c := range cands {
+		out = append(out, c.path+"="+c.addr)
+	}
+
+	return out
+}
+
+func TestCollectAddresses_TopLevel(t *testing.T) {
+	t.Parallel()
+
+	addr := "0x6f6C373d09C07425BaAE72317863d7F6bb731e37"
+	got := collectAddresses(experimentalanalyzer.AddressField{Value: addr}, "")
+
+	assert.Equal(t, []string{"=" + addr}, paths(got))
+}
+
+// The seed path names the enclosing parameter, which is how a call-level
+// annotation says which argument an address came from.
+func TestCollectAddresses_SeedPathNamesParameter(t *testing.T) {
+	t.Parallel()
+
+	addr := "0x6f6C373d09C07425BaAE72317863d7F6bb731e37"
+
+	got := collectAddresses(experimentalanalyzer.AddressField{Value: addr}, "administrator")
+	assert.Equal(t, []string{"administrator=" + addr}, paths(got))
+
+	nested := experimentalanalyzer.ArrayField{Elements: []experimentalanalyzer.FieldValue{
+		experimentalanalyzer.StructField{Fields: []experimentalanalyzer.NamedField{
+			{Name: "remotePool", Value: experimentalanalyzer.AddressField{Value: addr}},
+		}},
+	}}
+	assert.Equal(t,
+		[]string{"updates[0].remotePool=" + addr},
+		paths(collectAddresses(nested, "updates")),
+	)
+}
+
+// applyChainUpdates-shaped calldata: an array of structs, each holding an
+// address and a nested array of addresses. These nested addresses are exactly
+// what a signer currently cannot identify.
+func TestCollectAddresses_NestedStructsAndArrays(t *testing.T) {
+	t.Parallel()
+
+	pool := "0x1111111111111111111111111111111111111111"
+	remoteA := "0x2222222222222222222222222222222222222222"
+	remoteB := "0x3333333333333333333333333333333333333333"
+
+	value := experimentalanalyzer.ArrayField{
+		Elements: []experimentalanalyzer.FieldValue{
+			experimentalanalyzer.StructField{
+				Fields: []experimentalanalyzer.NamedField{
+					{Name: "remotePool", Value: experimentalanalyzer.AddressField{Value: pool}},
+					{Name: "remoteTokens", Value: experimentalanalyzer.ArrayField{
+						Elements: []experimentalanalyzer.FieldValue{
+							experimentalanalyzer.AddressField{Value: remoteA},
+							experimentalanalyzer.AddressField{Value: remoteB},
+						},
+					}},
+					// Scalars must not be collected as addresses.
+					{Name: "rate", Value: experimentalanalyzer.SimpleField{Value: "10800"}},
+				},
+			},
+		},
+	}
+
+	assert.Equal(t, []string{
+		"[0].remotePool=" + pool,
+		"[0].remoteTokens[0]=" + remoteA,
+		"[0].remoteTokens[1]=" + remoteB,
+	}, paths(collectAddresses(value, "")))
+}
+
+// Only the EVM decoder emits AddressField; Solana, Aptos and Canton values
+// arrive as YAML/simple values, so the walk must reach into those too.
+func TestCollectAddresses_YamlAndSimple(t *testing.T) {
+	t.Parallel()
+
+	solana := "41FGToCmdaWa1dgZLKFAjvmx6e6AjVTX7SVRibvsMGVB"
+	canton := "0x7458a84ed556551b1c65cfb75e34970b312b1e33211fc30ee3e20616e4eb5714"
+
+	value := experimentalanalyzer.YamlField{Value: map[string]any{
+		"pool": solana,
+		"nested": []any{
+			map[string]any{"admin": canton},
+			"short", // below the address length floor
+		},
+	}}
+
+	// Order is asserted exactly, not as a set: map keys are visited in sorted
+	// order so the rendered annotations are stable between runs.
+	want := []string{
+		"nested[0].admin=" + canton,
+		"pool=" + solana,
+	}
+	assert.Equal(t, want, paths(collectAddresses(value, "")))
+
+	// Go randomises map iteration, so a single pass could pass by luck.
+	for range 50 {
+		assert.Equal(t, want, paths(collectAddresses(value, "")))
+	}
+}
+
+// A map with many keys makes accidental ordering vanishingly unlikely, so this
+// pins the sort rather than the hash seed.
+func TestCollectAddresses_MapOrderIsDeterministic(t *testing.T) {
+	t.Parallel()
+
+	m := map[string]any{}
+	want := make([]string, 0, 12)
+
+	for i := range 12 {
+		// Distinct, address-shaped values, one per key.
+		addr := "0x" + strconv.Itoa(i) + "111111111111111111111111111111111111111"
+		key := "k" + string(rune('a'+i))
+		m[key] = addr
+		want = append(want, key+"="+addr)
+	}
+
+	value := experimentalanalyzer.YamlField{Value: m}
+
+	for range 20 {
+		assert.Equal(t, want, paths(collectAddresses(value, "")))
+	}
+}
+
+// A `bytes` parameter carrying an address reaches us as raw bytes: an
+// ABI-encoded address is a 32-byte word, and a packed one is 20 bytes. Both
+// must be collected so the resolver can label them.
+func TestCollectAddresses_BytesFieldAddresses(t *testing.T) {
+	t.Parallel()
+
+	encoded := mustDecodeHex(t, "0000000000000000000000008481657529cdfbf4a8a6fe240bf556ccaf935f5b")
+	raw := mustDecodeHex(t, "8481657529cdfbf4a8a6fe240bf556ccaf935f5b")
+
+	value := experimentalanalyzer.StructField{
+		Fields: []experimentalanalyzer.NamedField{
+			{Name: "remotePoolAddress", Value: experimentalanalyzer.BytesField{Value: encoded}},
+			{Name: "remoteTokenAddress", Value: experimentalanalyzer.BytesField{Value: raw}},
+		},
+	}
+
+	assert.Equal(t, []string{
+		"remotePoolAddress=0x0000000000000000000000008481657529cdfbf4a8a6fe240bf556ccaf935f5b",
+		"remoteTokenAddress=0x8481657529cdfbf4a8a6fe240bf556ccaf935f5b",
+	}, paths(collectAddresses(value, "")))
+}
+
+func TestCollectAddresses_IgnoresNonAddressKinds(t *testing.T) {
+	t.Parallel()
+
+	value := experimentalanalyzer.StructField{
+		Fields: []experimentalanalyzer.NamedField{
+			{Name: "sel", Value: experimentalanalyzer.ChainSelectorField{Value: baseSel}},
+			{Name: "blob", Value: experimentalanalyzer.BytesField{Value: []byte{1, 2, 3}}},
+			// A long blob is not hex-encoded and scanned; only address-length
+			// byte fields are considered.
+			{Name: "message", Value: experimentalanalyzer.BytesField{Value: make([]byte, 64)}},
+			{Name: "n", Value: experimentalanalyzer.SimpleField{Value: "42"}},
+		},
+	}
+
+	assert.Empty(t, collectAddresses(value, ""))
+}
+
+func mustDecodeHex(t *testing.T, s string) []byte {
+	t.Helper()
+
+	b, err := hex.DecodeString(s)
+	require.NoError(t, err)
+
+	return b
+}
+
+func TestCollectAddresses_NilAndUnknown(t *testing.T) {
+	t.Parallel()
+
+	assert.Empty(t, collectAddresses(nil, ""))
+	assert.Empty(t, collectAddresses(12345, ""))
+}
+
+// Deeply self-nested values must terminate rather than recurse forever.
+func TestCollectAddresses_DepthBounded(t *testing.T) {
+	t.Parallel()
+
+	var v any = experimentalanalyzer.AddressField{
+		Value: "0x1111111111111111111111111111111111111111",
+	}
+	for range maxWalkDepth + 10 {
+		v = experimentalanalyzer.ArrayField{Elements: []experimentalanalyzer.FieldValue{v.(experimentalanalyzer.FieldValue)}}
+	}
+
+	assert.Empty(t, collectAddresses(v, ""), "value past the depth bound is dropped")
+}
+
+func TestDedupe(t *testing.T) {
+	t.Parallel()
+
+	addr := "0x1111111111111111111111111111111111111111"
+	got := dedupe([]candidate{
+		{path: "a", addr: addr},
+		{path: "a", addr: addr},
+		// Same address at a different location is a distinct finding.
+		{path: "b", addr: addr},
+		// Hex casing must not defeat dedupe.
+		{path: "b", addr: "0X1111111111111111111111111111111111111111"},
+	})
+
+	assert.Equal(t, []string{"a=" + addr, "b=" + addr}, paths(got))
+}
+
+// Dedupe must apply the same normalisation as lookup: hex folds case, base58
+// does not. Lower-casing everything would merge two distinct Solana addresses.
+func TestDedupe_Base58IsCaseSensitive(t *testing.T) {
+	t.Parallel()
+
+	lower := "41fgtocmdawa1dgzlkfajvmx6e6ajvtx7svribvsmgvb"
+	mixed := "41FGToCmdaWa1dgZLKFAjvmx6e6AjVTX7SVRibvsMGVB"
+
+	got := dedupe([]candidate{
+		{path: "pool", addr: mixed},
+		{path: "pool", addr: lower},
+	})
+
+	assert.Equal(t, []string{"pool=" + mixed, "pool=" + lower}, paths(got),
+		"base58 addresses differing only by case are distinct")
+}
+
+func TestDescribe(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "Router 1.2.0", describe(candidate{path: ""}, "Router 1.2.0"))
+	assert.Equal(t, "[0].remotePool → Router 1.2.0",
+		describe(candidate{path: "[0].remotePool"}, "Router 1.2.0"))
+}
