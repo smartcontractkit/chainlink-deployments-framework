@@ -204,8 +204,9 @@ func TestResolve_Misses(t *testing.T) {
 	assert.False(t, ok)
 }
 
-// Roughly half of the CCV qualifiers merely restate the address; those are noise
-// and must be dropped, while genuine identifiers must survive.
+// A qualifier that restates the record's own address is noise and must be
+// dropped. Genuine identifiers must survive, and so must a qualifier that holds a
+// different address, such as the token address of a pool.
 func TestQualifier_Filtering(t *testing.T) {
 	t.Parallel()
 
@@ -220,6 +221,16 @@ func TestQualifier_Filtering(t *testing.T) {
 		{"exact address", addr, ""},
 		{"address with suffix", addr + "-ARMProxy", ""},
 		{"lowercased address", "0x0df355104424babfb2404600a4258cfe140a78cf", ""},
+		{
+			"different address",
+			"0x8c413322B8DEE6a48830Bb7C9aE6c82e5bAf0205",
+			"0x8c413322B8DEE6a48830Bb7C9aE6c82e5bAf0205",
+		},
+		{
+			"different address with suffix",
+			"0x31a1566781fabece10a09788845f4c260bcbc135dfeb31387090accc6390845e-inbound-16015286601757825753",
+			"0x31a1566781fabece10a09788845f4c260bcbc135dfeb31387090accc6390845e-inbound-16015286601757825753",
+		},
 		{"meaningful", "UniBTCWhiteglove", "UniBTCWhiteglove"},
 		{"meaningful short", "CLLCCIP", "CLLCCIP"},
 	}

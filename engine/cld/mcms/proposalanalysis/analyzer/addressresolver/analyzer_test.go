@@ -290,6 +290,15 @@ func TestTargetAnalyzer_SuppressesRedundantAnnotation(t *testing.T) {
 			want: "BurnMintTokenPool 1.6.0 (CLLCCIP)",
 		},
 		{
+			// The qualifier is the token address. It tells this pool apart from
+			// the other pools of the same type and version, so it must show.
+			name: "qualifier with a different address is new information",
+			ref: ref(t, baseSel, addr, "BurnMintTokenPool", "1.6.0",
+				"0x8c413322B8DEE6a48830Bb7C9aE6c82e5bAf0205"),
+			contractType: "BurnMintTokenPool", contractVer: "1.6.0",
+			want: "BurnMintTokenPool 1.6.0 (0x8c413322B8DEE6a48830Bb7C9aE6c82e5bAf0205)",
+		},
+		{
 			name:         "differing version is worth surfacing",
 			ref:          ref(t, baseSel, addr, "BurnMintTokenPool", "1.6.0", ""),
 			contractType: "BurnMintTokenPool", contractVer: "1.5.0",

@@ -9,7 +9,6 @@
 package addressresolver
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,11 +32,6 @@ const (
 	abiAddressWordLen = 2 + 32*2
 	abiAddressPadding = "000000000000000000000000"
 )
-
-// addrQualifierRe matches qualifiers that merely restate the address, e.g.
-// "0x0Df355104424BABfb2404600A4258CfE140a78Cf-ARMProxy". Many
-// qualifiers look like this and add only noise to the rendered output.
-var addrQualifierRe = regexp.MustCompile(`^0[xX][0-9a-fA-F]{40}`)
 
 // Match is the result of resolving a single address.
 type Match struct {
@@ -227,6 +221,10 @@ func refLabel(ref datastore.AddressRef, local bool) string {
 
 // qualifier returns the record's qualifier when it carries information beyond
 // the address itself, and "" otherwise.
+//
+// A qualifier that restates the record's own address, with or without a suffix,
+// is noise. A qualifier that holds a different address is kept: it often names
+// the token or the pool that tells identical records apart.
 func qualifier(ref datastore.AddressRef) string {
 	q := strings.TrimSpace(ref.Qualifier)
 	if q == "" {
@@ -234,10 +232,6 @@ func qualifier(ref datastore.AddressRef) string {
 	}
 
 	addr := strings.TrimSpace(ref.Address)
-	if strings.EqualFold(q, addr) || addrQualifierRe.MatchString(q) {
-		return ""
-	}
-
 	if addr != "" && strings.Contains(strings.ToLower(q), strings.ToLower(addr)) {
 		return ""
 	}
