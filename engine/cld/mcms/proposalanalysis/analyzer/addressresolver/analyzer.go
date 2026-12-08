@@ -79,7 +79,12 @@ func (a *ParameterAnalyzer) Analyze(
 	// The path is left relative to the parameter, since the annotation already
 	// renders beneath the parameter it belongs to.
 	for _, c := range dedupe(collectAddresses(param.Value(), "")) {
-		match, ok := a.resolver.Resolve(ds, chainSelector, c.addr)
+		resolve := a.resolver.Resolve
+		if c.encoded {
+			resolve = a.resolver.ResolveEncoded
+		}
+
+		match, ok := resolve(ds, chainSelector, c.addr)
 		if !ok {
 			continue
 		}

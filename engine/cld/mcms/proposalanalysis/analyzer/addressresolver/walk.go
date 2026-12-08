@@ -32,6 +32,10 @@ type candidate struct {
 	// It is empty when the parameter value is itself the address.
 	path string
 	addr string
+	// encoded is true when addr came from a `bytes` value, which can hold an
+	// ABI-encoded EVM address. Only such a candidate may match through its
+	// 20-byte address.
+	encoded bool
 }
 
 // collectAddresses walks a decoded parameter value and returns every string that
@@ -125,6 +129,7 @@ func walkReflect(v reflect.Value, path string, depth int, out *[]candidate) {
 		return
 	}
 
+	//nolint:exhaustive // default case covers every other kind, none of which holds an address
 	switch v.Kind() {
 	case reflect.Pointer, reflect.Interface:
 		if !v.IsNil() {
@@ -179,6 +184,15 @@ func addCandidate(addr, path string, out *[]candidate) {
 	*out = append(*out, candidate{path: path, addr: addr})
 }
 
+// addEncodedCandidate is addCandidate for an address that came from `bytes`.
+func addEncodedCandidate(addr, path string, out *[]candidate) {
+	if _, ok := addressKey(addr); !ok {
+		return
+	}
+
+	*out = append(*out, candidate{path: path, addr: addr, encoded: true})
+}
+
 // addBytesCandidate records a `bytes` value as an address candidate when its
 // length could be one. The 32-byte ABI-encoded form is normalised back to the
 // 20-byte address by addressKey, so it matches the datastore record.
@@ -187,7 +201,7 @@ func addBytesCandidate(b []byte, path string, out *[]candidate) {
 		return
 	}
 
-	addCandidate("0x"+hex.EncodeToString(b), path, out)
+	addEncodedCandidate("0x"+hex.EncodeToString(b), path, out)
 }
 
 func joinPath(path, name string) string {

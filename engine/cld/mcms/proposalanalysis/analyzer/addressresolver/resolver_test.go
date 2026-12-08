@@ -15,6 +15,7 @@ import (
 const (
 	baseSel   uint64 = 15971525489660198786 // ethereum-mainnet-base-1
 	solanaSel uint64 = 124615329519749607   // solana-mainnet
+	aptosSel  uint64 = 4741433654826277614  // aptos-mainnet
 )
 
 func ref(t *testing.T, sel uint64, addr, ctype, version, qualifier string) datastore.AddressRef {
@@ -88,10 +89,79 @@ func TestResolve_ABIEncodedAddress(t *testing.T) {
 
 	ds := store(t, ref(t, baseSel, addr, "SiloedLockReleaseTokenPool", "2.0.0", ""))
 
-	m, ok := NewResolver().Resolve(ds, baseSel, encoded)
+	m, ok := NewResolver().ResolveEncoded(ds, baseSel, encoded)
 	require.True(t, ok)
 	assert.True(t, m.Local)
 	assert.Equal(t, "SiloedLockReleaseTokenPool 2.0.0", Label(m))
+}
+
+// A native 32-byte address, such as an Aptos or Sui one, must not take the label
+// of an EVM contract, even when its leading bytes are zero like an ABI word.
+func TestResolve_NativeWideAddressDoesNotAliasEVM(t *testing.T) {
+	t.Parallel()
+
+	// The long form of the Aptos address 0x1. Its low 20 bytes are 0x...01.
+	aptosLong := "0x0000000000000000000000000000000000000000000000000000000000000001"
+	evmLow := "0x0000000000000000000000000000000000000001"
+
+	tests := []struct {
+		name    string
+		refs    []datastore.AddressRef
+		resolve func(*Resolver, datastore.DataStore) (Match, bool)
+		want    string // "" means no match expected
+	}{
+		{
+			name: "native address matches its own record",
+			refs: []datastore.AddressRef{
+				ref(t, aptosSel, aptosLong, "AptosFramework", "1.0.0", ""),
+				ref(t, baseSel, evmLow, "Precompile", "1.0.0", ""),
+			},
+			resolve: func(r *Resolver, ds datastore.DataStore) (Match, bool) {
+				return r.Resolve(ds, aptosSel, aptosLong)
+			},
+			want: "AptosFramework 1.0.0",
+		},
+		{
+			name: "native address does not match an EVM record",
+			refs: []datastore.AddressRef{ref(t, baseSel, evmLow, "Precompile", "1.0.0", "")},
+			resolve: func(r *Resolver, ds datastore.DataStore) (Match, bool) {
+				return r.Resolve(ds, aptosSel, aptosLong)
+			},
+			want: "",
+		},
+		{
+			name: "encoded value still matches an EVM record",
+			refs: []datastore.AddressRef{ref(t, baseSel, evmLow, "Precompile", "1.0.0", "")},
+			resolve: func(r *Resolver, ds datastore.DataStore) (Match, bool) {
+				return r.ResolveEncoded(ds, baseSel, aptosLong)
+			},
+			want: "Precompile 1.0.0",
+		},
+		{
+			name: "encoded value does not match a record of another family",
+			refs: []datastore.AddressRef{ref(t, aptosSel, evmLow, "AptosThing", "1.0.0", "")},
+			resolve: func(r *Resolver, ds datastore.DataStore) (Match, bool) {
+				return r.ResolveEncoded(ds, baseSel, aptosLong)
+			},
+			want: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m, ok := tt.resolve(NewResolver(), store(t, tt.refs...))
+			if tt.want == "" {
+				assert.False(t, ok)
+
+				return
+			}
+
+			require.True(t, ok)
+			assert.Contains(t, Label(m), tt.want)
+		})
+	}
 }
 
 // A genuine 32-byte value that is not a left-padded address must not be
@@ -105,7 +175,7 @@ func TestResolve_NonAddressBytes32IsNotUnwrapped(t *testing.T) {
 
 	ds := store(t, ref(t, baseSel, addr, "SiloedLockReleaseTokenPool", "2.0.0", ""))
 
-	_, ok := NewResolver().Resolve(ds, baseSel, bytes32)
+	_, ok := NewResolver().ResolveEncoded(ds, baseSel, bytes32)
 	assert.False(t, ok)
 }
 
@@ -116,7 +186,7 @@ func TestResolve_ABIEncodedZeroAddress(t *testing.T) {
 	encoded := "0x" + abiAddressPadding + "0000000000000000000000000000000000000000"
 	ds := store(t, ref(t, baseSel, "0x1111111111111111111111111111111111111111", "Router", "1.2.0", ""))
 
-	_, ok := NewResolver().Resolve(ds, baseSel, encoded)
+	_, ok := NewResolver().ResolveEncoded(ds, baseSel, encoded)
 	assert.False(t, ok)
 }
 
@@ -196,7 +266,7 @@ func TestResolve_Misses(t *testing.T) {
 	assert.False(t, ok)
 
 	// The zero address is a sentinel and carries no useful identity.
-	_, ok = r.Resolve(ds, baseSel, evmZeroAddress)
+	_, ok = r.Resolve(ds, baseSel, "0x0000000000000000000000000000000000000000")
 	assert.False(t, ok)
 
 	// Short scalars decoded as strings are not addresses.

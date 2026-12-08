@@ -22,9 +22,6 @@ import (
 // address we care about is a base58 Solana address (~32 chars); EVM is 42.
 const minAddressLen = 32
 
-// evmZeroAddress is a sentinel that carries no information for a reviewer.
-const evmZeroAddress = "0x0000000000000000000000000000000000000000"
-
 // abiAddressWordLen is the length, in hex characters, of an ABI-encoded EVM
 // address: 32 bytes plus the "0x" prefix. abiAddressPadding is the 12 leading
 // zero bytes Solidity left-pads the 20-byte address with.
@@ -70,7 +67,23 @@ func NewResolver() *Resolver {
 
 // Resolve looks up addr, preferring a record on chainSelector and falling back
 // to any other chain. The second return value reports whether anything matched.
+//
+// addr is matched as it is. A native 32-byte address, such as an Aptos or Sui
+// one, is never read as an EVM address. Use ResolveEncoded for a value that can
+// hold an ABI-encoded EVM address.
 func (r *Resolver) Resolve(ds datastore.DataStore, chainSelector uint64, addr string) (Match, bool) {
+	return r.resolve(ds, chainSelector, addr, false)
+}
+
+// ResolveEncoded is Resolve for a value that can hold an ABI-encoded EVM
+// address, such as the bytes of a remote pool address. If addr does not match as
+// it is, and it is shaped like an ABI-encoded address, then the 20-byte address
+// inside it is matched against EVM records.
+func (r *Resolver) ResolveEncoded(ds datastore.DataStore, chainSelector uint64, addr string) (Match, bool) {
+	return r.resolve(ds, chainSelector, addr, true)
+}
+
+func (r *Resolver) resolve(ds datastore.DataStore, chainSelector uint64, addr string, encoded bool) (Match, bool) {
 	key, ok := addressKey(addr)
 	if !ok {
 		return Match{}, false
@@ -81,15 +94,62 @@ func (r *Resolver) Resolve(ds datastore.DataStore, chainSelector uint64, addr st
 		return Match{}, false
 	}
 
-	if refs, found := byChain[chainSelector][key]; found && len(refs) > 0 {
+	if m, found := lookup(byChain, global, chainSelector, key, nil); found {
+		return m, true
+	}
+
+	if !encoded {
+		return Match{}, false
+	}
+
+	alias, ok := evmAlias(key)
+	if !ok {
+		return Match{}, false
+	}
+
+	return lookup(byChain, global, chainSelector, alias, isEVMRef)
+}
+
+// lookup finds the records for key, preferring chainSelector. A nil keep accepts
+// every record.
+func lookup(
+	byChain map[uint64]map[string][]datastore.AddressRef,
+	global map[string][]datastore.AddressRef,
+	chainSelector uint64,
+	key string,
+	keep func(datastore.AddressRef) bool,
+) (Match, bool) {
+	if refs := filterRefs(byChain[chainSelector][key], keep); len(refs) > 0 {
 		return Match{Refs: refs, Local: true}, true
 	}
 
-	if refs, found := global[key]; found && len(refs) > 0 {
+	if refs := filterRefs(global[key], keep); len(refs) > 0 {
 		return Match{Refs: refs, Local: false}, true
 	}
 
 	return Match{}, false
+}
+
+func filterRefs(refs []datastore.AddressRef, keep func(datastore.AddressRef) bool) []datastore.AddressRef {
+	if keep == nil {
+		return refs
+	}
+
+	var out []datastore.AddressRef
+	for _, ref := range refs {
+		if keep(ref) {
+			out = append(out, ref)
+		}
+	}
+
+	return out
+}
+
+// isEVMRef reports whether the record is on an EVM chain.
+func isEVMRef(ref datastore.AddressRef) bool {
+	family, err := chainsel.GetSelectorFamily(ref.ChainSelector)
+
+	return err == nil && family == chainsel.FamilyEVM
 }
 
 // index returns the address index, building it if necessary.
@@ -144,8 +204,8 @@ func addressKey(addr string) (string, bool) {
 	}
 
 	if strings.HasPrefix(a, "0x") || strings.HasPrefix(a, "0X") {
-		a = unwrapABIAddress("0x" + strings.ToLower(a[2:]))
-		if a == evmZeroAddress {
+		a = "0x" + strings.ToLower(a[2:])
+		if isZeroHex(a) {
 			return "", false
 		}
 
@@ -155,22 +215,37 @@ func addressKey(addr string) (string, bool) {
 	return a, true
 }
 
-// unwrapABIAddress reduces an ABI-encoded EVM address to its 20-byte form so it
-// matches the address the datastore records.
+// isZeroHex reports whether a "0x" value holds only zeros, whatever its width.
+// Such a value is a sentinel that carries no information for a reviewer.
+func isZeroHex(a string) bool {
+	return strings.Trim(a[2:], "0") == ""
+}
+
+// evmAlias returns the 20-byte EVM address inside an ABI-encoded address, and
+// false when key is not shaped like one.
 //
 // Solidity encodes an `address` as a 32-byte word with the top 12 bytes zero,
 // and a `bytes` parameter carrying an address (a remote pool or token address,
-// for example) reaches us in that shape. Without this the padded word never
-// equals the 20-byte address held in the datastore and the address goes
-// unresolved. Anything not shaped like an encoded address is returned
-// unchanged, so a real bytes32 value simply fails to match rather than being
-// misread.
-func unwrapABIAddress(a string) string {
-	if len(a) != abiAddressWordLen || a[2:2+len(abiAddressPadding)] != abiAddressPadding {
-		return a
+// for example) reaches us in that shape. The padded word never equals the
+// 20-byte address held in the datastore, so the address needs this second form
+// to resolve.
+//
+// The alias is only a second guess. A native 32-byte address, such as an Aptos
+// or Sui one, can have the same leading zero bytes. So the caller must use it
+// only for a value that can hold an encoded EVM address, only after the address
+// itself did not match, and only against EVM records. key must come from
+// addressKey.
+func evmAlias(key string) (string, bool) {
+	if len(key) != abiAddressWordLen || key[2:2+len(abiAddressPadding)] != abiAddressPadding {
+		return "", false
 	}
 
-	return "0x" + a[2+len(abiAddressPadding):]
+	alias := "0x" + key[2+len(abiAddressPadding):]
+	if isZeroHex(alias) {
+		return "", false
+	}
+
+	return alias, true
 }
 
 // Label renders a match as a human-readable contract description, for example
