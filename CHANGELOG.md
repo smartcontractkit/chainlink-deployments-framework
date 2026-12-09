@@ -1,5 +1,11 @@
 # chainlink-deployments-framework
 
+## 0.134.0
+
+### Minor Changes
+
+- [#1234](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1234) [`e488416`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/e4884162082320da82b924b3f61179df82b90ff9) Thanks [@graham-chainlink](https://github.com/graham-chainlink)! - feat(proposalanalysis): the address resolver now shows each label next to the address it names, in struct and array values. It also looks up an address on the chain that its entry names, for example through `DestChainSelector`. A warning shows when the address exists only on an unrelated chain.
+
 ## 0.133.0
 
 ### Minor Changes
