@@ -100,6 +100,11 @@ type MCMSConfig struct {
 	// ProposalAnalyzers are custom analyzers registered into analyze-proposal-v2.
 	ProposalAnalyzers []proposalanalyzer.BaseAnalyzer
 
+	// DisableDefaultProposalAnalyzers stops the framework from registering its
+	// default analyzers, such as the address resolver, into analyze-proposal-v2.
+	// Optional.
+	DisableDefaultProposalAnalyzers bool
+
 	// ProposalRenderers are custom renderers registered into analyze-proposal-v2.
 	ProposalRenderers []proposalrenderer.Renderer
 
@@ -116,6 +121,8 @@ func (c *Commands) MCMS(dom domain.Domain, cfg MCMSConfig) (*cobra.Command, erro
 		ProposalAnalyzers:       cfg.ProposalAnalyzers,
 		ProposalRenderers:       cfg.ProposalRenderers,
 		LoadChangesets:          cfg.LoadChangesets,
+
+		DisableDefaultProposalAnalyzers: cfg.DisableDefaultProposalAnalyzers,
 	})
 }
 

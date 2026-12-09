@@ -41,6 +41,11 @@ type Config struct {
 	// ProposalAnalyzers are custom analyzers registered into the v2 proposal analysis engine.
 	ProposalAnalyzers []proposalanalyzer.BaseAnalyzer
 
+	// DisableDefaultProposalAnalyzers stops the framework from registering its
+	// default analyzers, such as the address resolver, into the v2 engine.
+	// Optional.
+	DisableDefaultProposalAnalyzers bool
+
 	// ProposalRenderers are custom renderers registered into the v2 proposal analysis engine.
 	ProposalRenderers []proposalrenderer.Renderer
 
