@@ -301,6 +301,39 @@ func TestCollectAddresses_EntryChain(t *testing.T) {
 			}},
 			chains: map[string]uint64{addr1: ethSel, addr2: ethSel, addr3: 0},
 		},
+		{
+			name: "typed Go struct, as the Solana decoder emits it",
+			value: experimentalanalyzer.YamlField{Value: []typedEntry{
+				{RemoteChainSelector: ethSel, Router: addr1},
+				{Router: addr2},
+			}},
+			chains: map[string]uint64{addr1: ethSel, addr2: 0},
+		},
+		{
+			name: "typed Go struct whose selector is a pointer or a string",
+			value: experimentalanalyzer.YamlField{Value: []any{
+				typedPtrEntry{DestChainSelector: ptr(ethSel), Router: addr1},
+				typedStringEntry{DestChainSelector: "5009297550715157269", Router: addr2},
+			}},
+			chains: map[string]uint64{addr1: ethSel, addr2: ethSel},
+		},
+		{
+			name: "nested typed struct selector overrides its parent",
+			value: experimentalanalyzer.YamlField{Value: typedOuter{
+				RemoteChainSelector: ethSel,
+				Router:              addr1,
+				Inner:               typedEntry{RemoteChainSelector: solanaSel, Router: addr2},
+			}},
+			chains: map[string]uint64{addr1: ethSel, addr2: solanaSel},
+		},
+		{
+			name: "raw map",
+			value: experimentalanalyzer.YamlField{Value: map[string]any{
+				"remoteChainSelector": ethSel,
+				"router":              addr1,
+			}},
+			chains: map[string]uint64{addr1: ethSel},
+		},
 	}
 
 	for _, tt := range tests {
@@ -316,3 +349,26 @@ func TestCollectAddresses_EntryChain(t *testing.T) {
 		})
 	}
 }
+
+type typedEntry struct {
+	RemoteChainSelector uint64
+	Router              string
+}
+
+type typedPtrEntry struct {
+	DestChainSelector *uint64
+	Router            string
+}
+
+type typedStringEntry struct {
+	DestChainSelector string
+	Router            string
+}
+
+type typedOuter struct {
+	RemoteChainSelector uint64
+	Router              string
+	Inner               typedEntry
+}
+
+func ptr[T any](v T) *T { return &v }

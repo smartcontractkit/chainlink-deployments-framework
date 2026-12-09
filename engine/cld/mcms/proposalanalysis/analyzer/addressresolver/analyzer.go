@@ -103,7 +103,7 @@ func (a *ParameterAnalyzer) Analyze(
 // flagged when it exists only on another chain, which catches an address pasted
 // from the wrong chain.
 func (a *ParameterAnalyzer) label(ds datastore.DataStore, chainSelector uint64, c candidate, match Match) string {
-	if match.Local || c.chain == 0 || c.chain == chainSelector {
+	if match.Local || c.chain == 0 {
 		return Label(match)
 	}
 

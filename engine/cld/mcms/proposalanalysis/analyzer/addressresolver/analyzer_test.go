@@ -221,6 +221,54 @@ func TestParameterAnalyzer_EntryChain(t *testing.T) {
 	}, annValues(anns))
 }
 
+// An entry can name the batch's own chain. An address that is not on that chain
+// is still flagged.
+func TestParameterAnalyzer_EntryChainIsBatchChain(t *testing.T) {
+	t.Parallel()
+
+	onRamp := "0x3333333333333333333333333333333333333333"
+	ds := store(t, ref(t, solanaSel, onRamp, "OnRamp", "2.0.0", ""))
+
+	param := fakeParam{name: "updates", ptype: "tuple[]", value: experimentalanalyzer.ArrayField{
+		Elements: []experimentalanalyzer.FieldValue{
+			experimentalanalyzer.StructField{Fields: []experimentalanalyzer.NamedField{
+				{Name: "DestChainSelector", Value: experimentalanalyzer.ChainSelectorField{Value: baseSel}},
+				{Name: "OnRamp", Value: experimentalanalyzer.AddressField{Value: onRamp}},
+			}},
+		},
+	}}
+	call := fakeCall{to: "0x9999999999999999999999999999999999999999",
+		name: "applyUpdates", inputs: []analyzer.DecodedParameter{param}}
+
+	anns, err := (&ParameterAnalyzer{resolver: NewResolver()}).Analyze(
+		context.Background(), paramRequest(t, ds, call), param)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{
+		"[0].OnRamp → \u26a0\ufe0f OnRamp 2.0.0 on solana-mainnet, not ethereum-mainnet-base-1",
+	}, annValues(anns))
+}
+
+// A typed Go struct, as the Solana decoder emits it, names its chain the same way.
+func TestParameterAnalyzer_EntryChainTypedStruct(t *testing.T) {
+	t.Parallel()
+
+	offRamp := "0x2222222222222222222222222222222222222222"
+	ds := store(t, ref(t, ethSel, offRamp, "OffRamp", "2.0.0", ""))
+
+	param := fakeParam{name: "args", ptype: "struct", value: experimentalanalyzer.YamlField{
+		Value: typedEntry{RemoteChainSelector: ethSel, Router: offRamp},
+	}}
+	call := fakeCall{to: "0x9999999999999999999999999999999999999999",
+		name: "configure", inputs: []analyzer.DecodedParameter{param}}
+
+	anns, err := (&ParameterAnalyzer{resolver: NewResolver()}).Analyze(
+		context.Background(), paramRequest(t, ds, call), param)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"Router → OffRamp 2.0.0 on ethereum-mainnet"}, annValues(anns))
+}
+
 // An address in a `bytes` value is looked up on the entry's chain through its
 // 20-byte form, in the same way as on the batch's chain.
 func TestParameterAnalyzer_EntryChainABIEncodedBytes(t *testing.T) {

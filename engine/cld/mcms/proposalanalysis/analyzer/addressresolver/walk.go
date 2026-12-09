@@ -96,7 +96,10 @@ func walkValue(v any, path string, chain uint64, depth int, out *[]candidate) {
 		// Sorted, because Go randomises map iteration. Without this the order of
 		// annotations on a YAML-shaped value changes between runs, which shows up
 		// as diff noise in the decoded proposal artifact committed to a PR.
-		for _, k := range slices.Sorted(maps.Keys(val)) {
+		keys := slices.Sorted(maps.Keys(val))
+		chain = mapChain(val, keys, chain)
+
+		for _, k := range keys {
 			walkValue(val[k], joinPath(path, k), chain, depth+1, out)
 		}
 	case []any:
@@ -141,6 +144,8 @@ func walkReflect(v reflect.Value, path string, chain uint64, depth int, out *[]c
 			walkReflect(v.Elem(), path, chain, depth+1, out)
 		}
 	case reflect.Struct:
+		chain = reflectStructChain(v, chain)
+
 		for i := range v.NumField() {
 			field := v.Type().Field(i)
 			// An unexported field cannot be read, and the decoder reports it as
@@ -221,12 +226,18 @@ func joinPath(path, name string) string {
 	return path + "." + name
 }
 
+// isSelectorName reports whether a field or key names a chain selector, such as
+// DestChainSelector or remoteChainSelector.
+func isSelectorName(name string) bool {
+	return strings.HasSuffix(strings.ToLower(name), "chainselector")
+}
+
 // structChain returns the chain named by a field of s whose name ends in
 // ChainSelector, such as DestChainSelector or RemoteChainSelector. It returns
 // parent when s has no such field.
 func structChain(s experimentalanalyzer.StructField, parent uint64) uint64 {
 	for _, f := range s.Fields {
-		if !strings.HasSuffix(strings.ToLower(f.Name), "chainselector") {
+		if !isSelectorName(f.Name) {
 			continue
 		}
 
@@ -241,6 +252,69 @@ func structChain(s experimentalanalyzer.StructField, parent uint64) uint64 {
 	}
 
 	return parent
+}
+
+// mapChain is structChain for a raw map. keys is the sorted keys of m, so that
+// the result does not depend on map order when several keys name a selector.
+func mapChain(m map[string]any, keys []string, parent uint64) uint64 {
+	for _, k := range keys {
+		if !isSelectorName(k) {
+			continue
+		}
+
+		if sel, ok := selectorOf(reflect.ValueOf(m[k])); ok {
+			return sel
+		}
+	}
+
+	return parent
+}
+
+// reflectStructChain is structChain for a typed Go struct, such as an instruction
+// of the Solana decoder.
+func reflectStructChain(v reflect.Value, parent uint64) uint64 {
+	for i := range v.NumField() {
+		field := v.Type().Field(i)
+		if !field.IsExported() || !isSelectorName(field.Name) {
+			continue
+		}
+
+		if sel, ok := selectorOf(v.Field(i)); ok {
+			return sel
+		}
+	}
+
+	return parent
+}
+
+// selectorOf reads a chain selector from a number or a decimal string. Floats
+// are not read: a selector does not fit in one without loss.
+func selectorOf(v reflect.Value) (uint64, bool) {
+	for v.IsValid() && (v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface) {
+		if v.IsNil() {
+			return 0, false
+		}
+
+		v = v.Elem()
+	}
+
+	if !v.IsValid() {
+		return 0, false
+	}
+
+	//nolint:exhaustive // the default case covers every kind that cannot hold a selector
+	switch v.Kind() {
+	case reflect.Uint, reflect.Uint32, reflect.Uint64:
+		return v.Uint(), v.Uint() != 0
+	case reflect.Int, reflect.Int64:
+		return uint64(v.Int()), v.Int() > 0 //nolint:gosec // checked to be positive
+	case reflect.String:
+		sel, err := strconv.ParseUint(v.String(), 10, 64)
+
+		return sel, err == nil && sel != 0
+	default:
+		return 0, false
+	}
 }
 
 // dedupe removes candidates that repeat the same address at the same path,
