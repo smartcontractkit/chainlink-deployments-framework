@@ -175,6 +175,8 @@ func walkReflect(v reflect.Value, path string, chain uint64, depth int, out *[]c
 		keys := v.MapKeys()
 		slices.SortFunc(keys, func(a, b reflect.Value) int { return strings.Compare(a.String(), b.String()) })
 
+		chain = reflectMapChain(v, keys, chain)
+
 		for _, k := range keys {
 			walkReflect(v.MapIndex(k), joinPath(path, k.String()), chain, depth+1, out)
 		}
@@ -280,6 +282,22 @@ func reflectStructChain(v reflect.Value, parent uint64) uint64 {
 		}
 
 		if sel, ok := selectorOf(v.Field(i)); ok {
+			return sel
+		}
+	}
+
+	return parent
+}
+
+// reflectMapChain is mapChain for a map reached through reflection, such as an
+// element of a []map[string]any. keys is the sorted keys of m.
+func reflectMapChain(m reflect.Value, keys []reflect.Value, parent uint64) uint64 {
+	for _, k := range keys {
+		if !isSelectorName(k.String()) {
+			continue
+		}
+
+		if sel, ok := selectorOf(m.MapIndex(k)); ok {
 			return sel
 		}
 	}

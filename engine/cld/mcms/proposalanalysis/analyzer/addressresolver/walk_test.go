@@ -327,6 +327,18 @@ func TestCollectAddresses_EntryChain(t *testing.T) {
 			chains: map[string]uint64{addr1: ethSel, addr2: solanaSel},
 		},
 		{
+			name: "maps reached through reflection",
+			value: experimentalanalyzer.YamlField{Value: typedMapOuter{
+				RemoteChainSelector: ethSel,
+				Router:              addr1,
+				Items: []map[string]any{
+					{"remoteChainSelector": solanaSel, "router": addr2},
+					{"router": addr3},
+				},
+			}},
+			chains: map[string]uint64{addr1: ethSel, addr2: solanaSel, addr3: ethSel},
+		},
+		{
 			name: "raw map",
 			value: experimentalanalyzer.YamlField{Value: map[string]any{
 				"remoteChainSelector": ethSel,
@@ -369,6 +381,12 @@ type typedOuter struct {
 	RemoteChainSelector uint64
 	Router              string
 	Inner               typedEntry
+}
+
+type typedMapOuter struct {
+	RemoteChainSelector uint64
+	Router              string
+	Items               []map[string]any
 }
 
 func ptr[T any](v T) *T { return &v }

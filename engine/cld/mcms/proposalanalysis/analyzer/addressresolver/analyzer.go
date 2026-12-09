@@ -91,7 +91,7 @@ func (a *ParameterAnalyzer) Analyze(
 		}
 
 		anns = append(anns, analyzer.NewAnnotationAtPath(
-			AnnotationAddress, annotationType, c.path, a.label(ds, chainSelector, c, match),
+			AnnotationAddress, annotationType, c.path, a.label(ds, c, match),
 		))
 	}
 
@@ -102,7 +102,7 @@ func (a *ParameterAnalyzer) Analyze(
 // up on the chain its entry names, for example through DestChainSelector. It is
 // flagged when it exists only on another chain, which catches an address pasted
 // from the wrong chain.
-func (a *ParameterAnalyzer) label(ds datastore.DataStore, chainSelector uint64, c candidate, match Match) string {
+func (a *ParameterAnalyzer) label(ds datastore.DataStore, c candidate, match Match) string {
 	if match.Local || c.chain == 0 {
 		return Label(match)
 	}
