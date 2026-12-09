@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -390,3 +391,28 @@ type typedMapOuter struct {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// A selector that points to itself must not hang the walk.
+func TestCollectAddresses_CyclicSelector(t *testing.T) {
+	t.Parallel()
+
+	var cycle any
+	cycle = &cycle
+
+	done := make(chan []candidate, 1)
+
+	go func() {
+		done <- collectAddresses(experimentalanalyzer.YamlField{Value: map[string]any{
+			"remoteChainSelector": cycle,
+			"router":              "0x1111111111111111111111111111111111111111",
+		}}, "")
+	}()
+
+	select {
+	case got := <-done:
+		require.Len(t, got, 1)
+		assert.Zero(t, got[0].chain, "a selector that cannot be read names no chain")
+	case <-time.After(5 * time.Second):
+		t.Fatal("collectAddresses did not return for a selector that points to itself")
+	}
+}

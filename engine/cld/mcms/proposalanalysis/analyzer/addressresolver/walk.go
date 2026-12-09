@@ -305,10 +305,17 @@ func reflectMapChain(m reflect.Value, keys []reflect.Value, parent uint64) uint6
 	return parent
 }
 
-// selectorOf reads a chain selector from a number or a decimal string. Floats
-// are not read: a selector does not fit in one without loss.
+// selectorOf reads a chain selector from a number or a decimal string, through
+// at most maxWalkDepth pointers or interfaces. Floats are not read: a selector
+// does not fit in one without loss.
 func selectorOf(v reflect.Value) (uint64, bool) {
-	for v.IsValid() && (v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface) {
+	// Bounded like the walk itself: a pointer that points to itself through an
+	// interface would otherwise never end.
+	for range maxWalkDepth {
+		if !v.IsValid() || (v.Kind() != reflect.Pointer && v.Kind() != reflect.Interface) {
+			break
+		}
+
 		if v.IsNil() {
 			return 0, false
 		}
