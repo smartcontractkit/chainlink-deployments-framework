@@ -32,6 +32,9 @@ type candidate struct {
 	// It is empty when the parameter value is itself the address.
 	path string
 	addr string
+	// chain is the selector named by the nearest enclosing struct, such as its
+	// DestChainSelector, or 0 when there is none.
+	chain uint64
 	// encoded is true when addr came from a `bytes` value, which can hold an
 	// ABI-encoded EVM address. Only such a candidate may match through its
 	// 20-byte address.
@@ -51,12 +54,12 @@ type candidate struct {
 // label.
 func collectAddresses(v any, seedPath string) []candidate {
 	var out []candidate
-	walkValue(v, seedPath, 0, &out)
+	walkValue(v, seedPath, 0, 0, &out)
 
 	return out
 }
 
-func walkValue(v any, path string, depth int, out *[]candidate) {
+func walkValue(v any, path string, chain uint64, depth int, out *[]candidate) {
 	if depth > maxWalkDepth || v == nil {
 		return
 	}
@@ -64,46 +67,51 @@ func walkValue(v any, path string, depth int, out *[]candidate) {
 	switch val := v.(type) {
 	// Field values are value types, not pointers - see the renderer's own switch.
 	case experimentalanalyzer.AddressField:
-		addCandidate(val.Value, path, out)
+		addCandidate(val.Value, path, chain, out)
 	case experimentalanalyzer.SimpleField:
-		addCandidate(val.Value, path, out)
+		addCandidate(val.Value, path, chain, out)
 	case experimentalanalyzer.BytesField:
 		// The EVM decoder only labels genuine `address` parameters as
 		// AddressField. A `bytes` parameter that carries an address (a remote
 		// pool or token address, say) arrives here as raw bytes, so without this
 		// case every such address stays invisible to the resolver.
-		addBytesCandidate(val.Value, path, out)
+		addBytesCandidate(val.Value, path, chain, out)
 	case experimentalanalyzer.StructField:
+		chain = structChain(val, chain)
+
 		for _, f := range val.Fields {
-			walkValue(f.Value, joinPath(path, f.Name), depth+1, out)
+			walkValue(f.Value, joinPath(path, f.Name), chain, depth+1, out)
 		}
 	case experimentalanalyzer.ArrayField:
 		for i, el := range val.Elements {
-			walkValue(el, path+"["+strconv.Itoa(i)+"]", depth+1, out)
+			walkValue(el, path+"["+strconv.Itoa(i)+"]", chain, depth+1, out)
 		}
 	case experimentalanalyzer.YamlField:
-		walkValue(val.Value, path, depth+1, out)
+		walkValue(val.Value, path, chain, depth+1, out)
 
 	// Raw shapes, reached through YamlField (Solana, Aptos, Canton).
 	case string:
-		addCandidate(val, path, out)
+		addCandidate(val, path, chain, out)
 	case map[string]any:
 		// Sorted, because Go randomises map iteration. Without this the order of
 		// annotations on a YAML-shaped value changes between runs, which shows up
 		// as diff noise in the decoded proposal artifact committed to a PR.
-		for _, k := range slices.Sorted(maps.Keys(val)) {
-			walkValue(val[k], joinPath(path, k), depth+1, out)
+		keys := slices.Sorted(maps.Keys(val))
+		chain = mapChain(val, keys, chain)
+
+		for _, k := range keys {
+			walkValue(val[k], joinPath(path, k), chain, depth+1, out)
 		}
 	case []any:
 		for i, item := range val {
-			walkValue(item, path+"["+strconv.Itoa(i)+"]", depth+1, out)
+			walkValue(item, path+"["+strconv.Itoa(i)+"]", chain, depth+1, out)
 		}
 
 	// Typed Go values, reached through YamlField. The Solana decoder puts the
 	// fields of an instruction here as they are: public keys, pointers to them,
 	// account lists and structs that hold them.
 	default:
-		walkReflect(reflect.ValueOf(v), path, depth, out)
+		walkReflect(reflect.ValueOf(v), path, chain, depth, out)
 	}
 }
 
@@ -114,7 +122,7 @@ var publicKeyType = reflect.TypeFor[solana.PublicKey]()
 // walkReflect finds addresses in a typed Go value. It reaches Solana public keys
 // inside pointers, structs, slices and maps. It uses the same path format as
 // walkValue, for example "AccountMetaSlice[0].PublicKey".
-func walkReflect(v reflect.Value, path string, depth int, out *[]candidate) {
+func walkReflect(v reflect.Value, path string, chain uint64, depth int, out *[]candidate) {
 	if depth > maxWalkDepth || !v.IsValid() {
 		return
 	}
@@ -122,7 +130,7 @@ func walkReflect(v reflect.Value, path string, depth int, out *[]candidate) {
 	if v.Type() == publicKeyType {
 		if v.CanInterface() {
 			if key, ok := v.Interface().(solana.PublicKey); ok {
-				addCandidate(key.String(), path, out)
+				addCandidate(key.String(), path, chain, out)
 			}
 		}
 
@@ -133,9 +141,11 @@ func walkReflect(v reflect.Value, path string, depth int, out *[]candidate) {
 	switch v.Kind() {
 	case reflect.Pointer, reflect.Interface:
 		if !v.IsNil() {
-			walkReflect(v.Elem(), path, depth+1, out)
+			walkReflect(v.Elem(), path, chain, depth+1, out)
 		}
 	case reflect.Struct:
+		chain = reflectStructChain(v, chain)
+
 		for i := range v.NumField() {
 			field := v.Type().Field(i)
 			// An unexported field cannot be read, and the decoder reports it as
@@ -144,7 +154,7 @@ func walkReflect(v reflect.Value, path string, depth int, out *[]candidate) {
 				continue
 			}
 
-			walkReflect(v.Field(i), joinPath(path, field.Name), depth+1, out)
+			walkReflect(v.Field(i), joinPath(path, field.Name), chain, depth+1, out)
 		}
 	case reflect.Slice, reflect.Array:
 		// Plain bytes are not addresses here. A 32-byte array that is not a public
@@ -154,7 +164,7 @@ func walkReflect(v reflect.Value, path string, depth int, out *[]candidate) {
 		}
 
 		for i := range v.Len() {
-			walkReflect(v.Index(i), path+"["+strconv.Itoa(i)+"]", depth+1, out)
+			walkReflect(v.Index(i), path+"["+strconv.Itoa(i)+"]", chain, depth+1, out)
 		}
 	case reflect.Map:
 		if v.Type().Key().Kind() != reflect.String {
@@ -165,43 +175,45 @@ func walkReflect(v reflect.Value, path string, depth int, out *[]candidate) {
 		keys := v.MapKeys()
 		slices.SortFunc(keys, func(a, b reflect.Value) int { return strings.Compare(a.String(), b.String()) })
 
+		chain = reflectMapChain(v, keys, chain)
+
 		for _, k := range keys {
-			walkReflect(v.MapIndex(k), joinPath(path, k.String()), depth+1, out)
+			walkReflect(v.MapIndex(k), joinPath(path, k.String()), chain, depth+1, out)
 		}
 	case reflect.String:
-		addCandidate(v.String(), path, out)
+		addCandidate(v.String(), path, chain, out)
 	default:
 		// Numbers, booleans and the like carry no address.
 	}
 }
 
 // addCandidate records addr if it is plausibly an address.
-func addCandidate(addr, path string, out *[]candidate) {
+func addCandidate(addr, path string, chain uint64, out *[]candidate) {
 	if _, ok := addressKey(addr); !ok {
 		return
 	}
 
-	*out = append(*out, candidate{path: path, addr: addr})
+	*out = append(*out, candidate{path: path, addr: addr, chain: chain})
 }
 
 // addEncodedCandidate is addCandidate for an address that came from `bytes`.
-func addEncodedCandidate(addr, path string, out *[]candidate) {
+func addEncodedCandidate(addr, path string, chain uint64, out *[]candidate) {
 	if _, ok := addressKey(addr); !ok {
 		return
 	}
 
-	*out = append(*out, candidate{path: path, addr: addr, encoded: true})
+	*out = append(*out, candidate{path: path, addr: addr, chain: chain, encoded: true})
 }
 
 // addBytesCandidate records a `bytes` value as an address candidate when its
 // length could be one. The 32-byte ABI-encoded form is normalised back to the
 // 20-byte address by addressKey, so it matches the datastore record.
-func addBytesCandidate(b []byte, path string, out *[]candidate) {
+func addBytesCandidate(b []byte, path string, chain uint64, out *[]candidate) {
 	if len(b) != addressBytes && len(b) != abiAddressWordBytes {
 		return
 	}
 
-	addEncodedCandidate("0x"+hex.EncodeToString(b), path, out)
+	addEncodedCandidate("0x"+hex.EncodeToString(b), path, chain, out)
 }
 
 func joinPath(path, name string) string {
@@ -216,14 +228,118 @@ func joinPath(path, name string) string {
 	return path + "." + name
 }
 
-// describe renders a resolved candidate for display, prefixing the location when
-// the address is nested inside a composite parameter.
-func describe(c candidate, label string) string {
-	if c.path == "" {
-		return label
+// isSelectorName reports whether a field or key names a chain selector, such as
+// DestChainSelector or remoteChainSelector.
+func isSelectorName(name string) bool {
+	return strings.HasSuffix(strings.ToLower(name), "chainselector")
+}
+
+// structChain returns the chain named by a field of s whose name ends in
+// ChainSelector, such as DestChainSelector or RemoteChainSelector. It returns
+// parent when s has no such field.
+func structChain(s experimentalanalyzer.StructField, parent uint64) uint64 {
+	for _, f := range s.Fields {
+		if !isSelectorName(f.Name) {
+			continue
+		}
+
+		switch v := f.Value.(type) {
+		case experimentalanalyzer.ChainSelectorField:
+			return v.Value
+		case experimentalanalyzer.SimpleField:
+			if sel, err := strconv.ParseUint(v.Value, 10, 64); err == nil {
+				return sel
+			}
+		}
 	}
 
-	return c.path + " → " + label
+	return parent
+}
+
+// mapChain is structChain for a raw map. keys is the sorted keys of m, so that
+// the result does not depend on map order when several keys name a selector.
+func mapChain(m map[string]any, keys []string, parent uint64) uint64 {
+	for _, k := range keys {
+		if !isSelectorName(k) {
+			continue
+		}
+
+		if sel, ok := selectorOf(reflect.ValueOf(m[k])); ok {
+			return sel
+		}
+	}
+
+	return parent
+}
+
+// reflectStructChain is structChain for a typed Go struct, such as an instruction
+// of the Solana decoder.
+func reflectStructChain(v reflect.Value, parent uint64) uint64 {
+	for i := range v.NumField() {
+		field := v.Type().Field(i)
+		if !field.IsExported() || !isSelectorName(field.Name) {
+			continue
+		}
+
+		if sel, ok := selectorOf(v.Field(i)); ok {
+			return sel
+		}
+	}
+
+	return parent
+}
+
+// reflectMapChain is mapChain for a map reached through reflection, such as an
+// element of a []map[string]any. keys is the sorted keys of m.
+func reflectMapChain(m reflect.Value, keys []reflect.Value, parent uint64) uint64 {
+	for _, k := range keys {
+		if !isSelectorName(k.String()) {
+			continue
+		}
+
+		if sel, ok := selectorOf(m.MapIndex(k)); ok {
+			return sel
+		}
+	}
+
+	return parent
+}
+
+// selectorOf reads a chain selector from a number or a decimal string, through
+// at most maxWalkDepth pointers or interfaces. Floats are not read: a selector
+// does not fit in one without loss.
+func selectorOf(v reflect.Value) (uint64, bool) {
+	// Bounded like the walk itself: a pointer that points to itself through an
+	// interface would otherwise never end.
+	for range maxWalkDepth {
+		if !v.IsValid() || (v.Kind() != reflect.Pointer && v.Kind() != reflect.Interface) {
+			break
+		}
+
+		if v.IsNil() {
+			return 0, false
+		}
+
+		v = v.Elem()
+	}
+
+	if !v.IsValid() {
+		return 0, false
+	}
+
+	//nolint:exhaustive // the default case covers every kind that cannot hold a selector
+	switch v.Kind() {
+	case reflect.Uint, reflect.Uint32, reflect.Uint64:
+		return v.Uint(), v.Uint() != 0
+	case reflect.Int, reflect.Int64:
+		return uint64(v.Int()), v.Int() > 0 //nolint:gosec // checked to be positive
+	case reflect.String:
+		sel, err := strconv.ParseUint(v.String(), 10, 64)
+
+		return sel, err == nil && sel != 0
+	default:
+		return 0, false
+	}
 }
 
 // dedupe removes candidates that repeat the same address at the same path,

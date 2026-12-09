@@ -10,10 +10,12 @@ import (
 	"github.com/smartcontractkit/chainlink-deployments-framework/datastore"
 )
 
-// baseSel and solanaSel are real chain selectors, so cross-chain labels resolve
-// to real chain names.
+// These are real chain selectors, so cross-chain labels resolve to real chain
+// names.
 const (
+	ethSel    uint64 = 5009297550715157269  // ethereum-mainnet
 	baseSel   uint64 = 15971525489660198786 // ethereum-mainnet-base-1
+	arbSel    uint64 = 4949039107694359620  // ethereum-mainnet-arbitrum-1
 	solanaSel uint64 = 124615329519749607   // solana-mainnet
 	aptosSel  uint64 = 4741433654826277614  // aptos-mainnet
 )

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/smartcontractkit/chainlink-deployments-framework/datastore"
 	"github.com/smartcontractkit/chainlink-deployments-framework/engine/cld/mcms/proposalanalysis/analyzer"
 )
 
@@ -76,8 +77,8 @@ func (a *ParameterAnalyzer) Analyze(
 
 	var anns analyzer.Annotations
 
-	// The path is left relative to the parameter, since the annotation already
-	// renders beneath the parameter it belongs to.
+	// The path is relative to the parameter, so the renderer can show the label
+	// next to the address it names.
 	for _, c := range dedupe(collectAddresses(param.Value(), "")) {
 		resolve := a.resolver.Resolve
 		if c.encoded {
@@ -89,12 +90,28 @@ func (a *ParameterAnalyzer) Analyze(
 			continue
 		}
 
-		anns = append(anns, analyzer.NewAnnotation(
-			AnnotationAddress, annotationType, describe(c, Label(match)),
+		anns = append(anns, analyzer.NewAnnotationAtPath(
+			AnnotationAddress, annotationType, c.path, a.label(ds, c, match),
 		))
 	}
 
 	return anns, nil
+}
+
+// label describes a match. An address that is not on the batch's chain is looked
+// up on the chain its entry names, for example through DestChainSelector. It is
+// flagged when it exists only on another chain, which catches an address pasted
+// from the wrong chain.
+func (a *ParameterAnalyzer) label(ds datastore.DataStore, c candidate, match Match) string {
+	if match.Local || c.chain == 0 {
+		return Label(match)
+	}
+
+	if remote, ok := a.resolver.resolveOn(ds, c.chain, c.addr, c.encoded); ok {
+		return Label(remote) + " on " + chainName(c.chain)
+	}
+
+	return "⚠️ " + Label(match) + ", not " + chainName(c.chain)
 }
 
 // TargetAnalyzer annotates a call with the resolved identity of its target.

@@ -72,7 +72,7 @@ func NewResolver() *Resolver {
 // one, is never read as an EVM address. Use ResolveEncoded for a value that can
 // hold an ABI-encoded EVM address.
 func (r *Resolver) Resolve(ds datastore.DataStore, chainSelector uint64, addr string) (Match, bool) {
-	return r.resolve(ds, chainSelector, addr, false)
+	return r.resolve(ds, chainSelector, addr, false, false)
 }
 
 // ResolveEncoded is Resolve for a value that can hold an ABI-encoded EVM
@@ -80,10 +80,19 @@ func (r *Resolver) Resolve(ds datastore.DataStore, chainSelector uint64, addr st
 // it is, and it is shaped like an ABI-encoded address, then the 20-byte address
 // inside it is matched against EVM records.
 func (r *Resolver) ResolveEncoded(ds datastore.DataStore, chainSelector uint64, addr string) (Match, bool) {
-	return r.resolve(ds, chainSelector, addr, true)
+	return r.resolve(ds, chainSelector, addr, true, false)
 }
 
-func (r *Resolver) resolve(ds datastore.DataStore, chainSelector uint64, addr string, encoded bool) (Match, bool) {
+// resolveOn is Resolve limited to chainSelector: a record on another chain is not
+// a match. A match is always Local. encoded has the same meaning as for
+// ResolveEncoded.
+func (r *Resolver) resolveOn(ds datastore.DataStore, chainSelector uint64, addr string, encoded bool) (Match, bool) {
+	return r.resolve(ds, chainSelector, addr, encoded, true)
+}
+
+func (r *Resolver) resolve(
+	ds datastore.DataStore, chainSelector uint64, addr string, encoded, onlyChain bool,
+) (Match, bool) {
 	key, ok := addressKey(addr)
 	if !ok {
 		return Match{}, false
@@ -92,6 +101,10 @@ func (r *Resolver) resolve(ds datastore.DataStore, chainSelector uint64, addr st
 	byChain, global, err := r.index(ds)
 	if err != nil {
 		return Match{}, false
+	}
+
+	if onlyChain {
+		global = nil
 	}
 
 	if m, found := lookup(byChain, global, chainSelector, key, nil); found {

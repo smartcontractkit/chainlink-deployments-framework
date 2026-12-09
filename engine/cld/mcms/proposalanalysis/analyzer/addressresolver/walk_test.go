@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -240,10 +241,178 @@ func TestDedupe_Base58IsCaseSensitive(t *testing.T) {
 		"base58 addresses differing only by case are distinct")
 }
 
-func TestDescribe(t *testing.T) {
+func TestCollectAddresses_EntryChain(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, "Router 1.2.0", describe(candidate{path: ""}, "Router 1.2.0"))
-	assert.Equal(t, "[0].remotePool → Router 1.2.0",
-		describe(candidate{path: "[0].remotePool"}, "Router 1.2.0"))
+	const (
+		addr1 = "0x1111111111111111111111111111111111111111"
+		addr2 = "0x2222222222222222222222222222222222222222"
+		addr3 = "0x3333333333333333333333333333333333333333"
+	)
+
+	tests := []struct {
+		name   string
+		value  any
+		chains map[string]uint64 // address to the chain selector it was found under
+	}{
+		{
+			name: "typed selector",
+			value: experimentalanalyzer.StructField{Fields: []experimentalanalyzer.NamedField{
+				{Name: "DestChainSelector", Value: experimentalanalyzer.ChainSelectorField{Value: ethSel}},
+				{Name: "Router", Value: experimentalanalyzer.AddressField{Value: addr1}},
+			}},
+			chains: map[string]uint64{addr1: ethSel},
+		},
+		{
+			name: "selector decoded as a plain number",
+			value: experimentalanalyzer.StructField{Fields: []experimentalanalyzer.NamedField{
+				{Name: "remoteChainSelector", Value: experimentalanalyzer.SimpleField{Value: "5009297550715157269"}},
+				{Name: "router", Value: experimentalanalyzer.AddressField{Value: addr1}},
+			}},
+			chains: map[string]uint64{addr1: ethSel},
+		},
+		{
+			name: "no selector",
+			value: experimentalanalyzer.StructField{Fields: []experimentalanalyzer.NamedField{
+				{Name: "Router", Value: experimentalanalyzer.AddressField{Value: addr1}},
+			}},
+			chains: map[string]uint64{addr1: 0},
+		},
+		{
+			name: "selector that is not a number",
+			value: experimentalanalyzer.StructField{Fields: []experimentalanalyzer.NamedField{
+				{Name: "DestChainSelector", Value: experimentalanalyzer.SimpleField{Value: "unknown"}},
+				{Name: "Router", Value: experimentalanalyzer.AddressField{Value: addr1}},
+			}},
+			chains: map[string]uint64{addr1: 0},
+		},
+		{
+			name: "nearest struct wins and a sibling entry is not affected",
+			value: experimentalanalyzer.ArrayField{Elements: []experimentalanalyzer.FieldValue{
+				experimentalanalyzer.StructField{Fields: []experimentalanalyzer.NamedField{
+					{Name: "DestChainSelector", Value: experimentalanalyzer.ChainSelectorField{Value: ethSel}},
+					{Name: "Router", Value: experimentalanalyzer.AddressField{Value: addr1}},
+					{Name: "Config", Value: experimentalanalyzer.StructField{Fields: []experimentalanalyzer.NamedField{
+						{Name: "Router", Value: experimentalanalyzer.AddressField{Value: addr2}},
+					}}},
+				}},
+				experimentalanalyzer.StructField{Fields: []experimentalanalyzer.NamedField{
+					{Name: "Router", Value: experimentalanalyzer.AddressField{Value: addr3}},
+				}},
+			}},
+			chains: map[string]uint64{addr1: ethSel, addr2: ethSel, addr3: 0},
+		},
+		{
+			name: "typed Go struct, as the Solana decoder emits it",
+			value: experimentalanalyzer.YamlField{Value: []typedEntry{
+				{RemoteChainSelector: ethSel, Router: addr1},
+				{Router: addr2},
+			}},
+			chains: map[string]uint64{addr1: ethSel, addr2: 0},
+		},
+		{
+			name: "typed Go struct whose selector is a pointer or a string",
+			value: experimentalanalyzer.YamlField{Value: []any{
+				typedPtrEntry{DestChainSelector: ptr(ethSel), Router: addr1},
+				typedStringEntry{DestChainSelector: "5009297550715157269", Router: addr2},
+			}},
+			chains: map[string]uint64{addr1: ethSel, addr2: ethSel},
+		},
+		{
+			name: "nested typed struct selector overrides its parent",
+			value: experimentalanalyzer.YamlField{Value: typedOuter{
+				RemoteChainSelector: ethSel,
+				Router:              addr1,
+				Inner:               typedEntry{RemoteChainSelector: solanaSel, Router: addr2},
+			}},
+			chains: map[string]uint64{addr1: ethSel, addr2: solanaSel},
+		},
+		{
+			name: "maps reached through reflection",
+			value: experimentalanalyzer.YamlField{Value: typedMapOuter{
+				RemoteChainSelector: ethSel,
+				Router:              addr1,
+				Items: []map[string]any{
+					{"remoteChainSelector": solanaSel, "router": addr2},
+					{"router": addr3},
+				},
+			}},
+			chains: map[string]uint64{addr1: ethSel, addr2: solanaSel, addr3: ethSel},
+		},
+		{
+			name: "raw map",
+			value: experimentalanalyzer.YamlField{Value: map[string]any{
+				"remoteChainSelector": ethSel,
+				"router":              addr1,
+			}},
+			chains: map[string]uint64{addr1: ethSel},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := map[string]uint64{}
+			for _, c := range collectAddresses(tt.value, "") {
+				got[c.addr] = c.chain
+			}
+
+			assert.Equal(t, tt.chains, got)
+		})
+	}
+}
+
+type typedEntry struct {
+	RemoteChainSelector uint64
+	Router              string
+}
+
+type typedPtrEntry struct {
+	DestChainSelector *uint64
+	Router            string
+}
+
+type typedStringEntry struct {
+	DestChainSelector string
+	Router            string
+}
+
+type typedOuter struct {
+	RemoteChainSelector uint64
+	Router              string
+	Inner               typedEntry
+}
+
+type typedMapOuter struct {
+	RemoteChainSelector uint64
+	Router              string
+	Items               []map[string]any
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// A selector that points to itself must not hang the walk.
+func TestCollectAddresses_CyclicSelector(t *testing.T) {
+	t.Parallel()
+
+	var cycle any
+	cycle = &cycle
+
+	done := make(chan []candidate, 1)
+
+	go func() {
+		done <- collectAddresses(experimentalanalyzer.YamlField{Value: map[string]any{
+			"remoteChainSelector": cycle,
+			"router":              "0x1111111111111111111111111111111111111111",
+		}}, "")
+	}()
+
+	select {
+	case got := <-done:
+		require.Len(t, got, 1)
+		assert.Zero(t, got[0].chain, "a selector that cannot be read names no chain")
+	case <-time.After(5 * time.Second):
+		t.Fatal("collectAddresses did not return for a selector that points to itself")
+	}
 }
