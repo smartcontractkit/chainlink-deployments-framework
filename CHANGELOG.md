@@ -1,5 +1,13 @@
 # chainlink-deployments-framework
 
+## 0.133.0
+
+### Minor Changes
+
+- [#1233](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1233) [`f937fea`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/f937fea1578f02ad679497c5bcbde09b279cb520) Thanks [@graham-chainlink](https://github.com/graham-chainlink)! - feat(proposalanalysis): resolve addresses in proposals to the contract name, version and qualifier in the datastore. The new `addressresolver` analyzers run by default in `analyze-proposal-v2` for every domain. Set `DisableDefaultProposalAnalyzers` in `MCMSConfig` to turn them off.
+
+- [#1231](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1231) [`811e6c0`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/811e6c0a78962c6d952b6cbca826b8f16b66f70f) Thanks [@archseer](https://github.com/archseer)! - feat(proposalanalysis): add annotations about part of a parameter (`NewAnnotationAtPath`), rendered next to that value in the proposal tables
+
 ## 0.132.0
 
 ### Minor Changes
