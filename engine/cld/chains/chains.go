@@ -504,6 +504,14 @@ func (l *chainLoaderSolana) Load(ctx context.Context, selector uint64) (fchain.B
 	if err != nil {
 		return nil, fmt.Errorf("failed to create a directory for the Solana deployer keypair: %w", err)
 	}
+	// Remove the directory on every path that doesn't return the chain, panics included. On
+	// success it stays: the Solana CLI reads the keypair from it after Load returns.
+	loaded := false
+	defer func() {
+		if !loaded {
+			_ = os.RemoveAll(keypairDir)
+		}
+	}()
 
 	c, err := solanaprov.NewRPCChainProvider(selector,
 		solanaprov.RPCChainProviderConfig{
@@ -516,10 +524,9 @@ func (l *chainLoaderSolana) Load(ctx context.Context, selector uint64) (fchain.B
 		},
 	).Initialize(ctx)
 	if err != nil {
-		_ = os.RemoveAll(keypairDir)
-
 		return nil, fmt.Errorf("failed to initialize Solana chain %d: %w", selector, err)
 	}
+	loaded = true
 
 	return c, nil
 }
