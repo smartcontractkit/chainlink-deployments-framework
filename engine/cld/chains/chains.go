@@ -3,6 +3,7 @@ package chains
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -495,6 +496,15 @@ func (l *chainLoaderSolana) Load(ctx context.Context, selector uint64) (fchain.B
 		signerGen = solanaprov.SignerGenKMS(l.cfg.KMSEd25519.KeyID, l.cfg.KMSEd25519.KeyRegion)
 	}
 
+	// The provider writes the deployer's private key to authority-keypair.json in this directory
+	// for the Solana CLI. Keep it out of the programs directory: that is usually inside the
+	// deployments repository, where a job that commits the run's changed files would commit the
+	// key too. os.MkdirTemp creates the directory readable only by its owner.
+	keypairDir, err := os.MkdirTemp("", "cld-solana-keypair-")
+	if err != nil {
+		return nil, fmt.Errorf("failed to create a directory for the Solana deployer keypair: %w", err)
+	}
+
 	c, err := solanaprov.NewRPCChainProvider(selector,
 		solanaprov.RPCChainProviderConfig{
 			HTTPURL:           httpURL,
@@ -502,10 +512,12 @@ func (l *chainLoaderSolana) Load(ctx context.Context, selector uint64) (fchain.B
 			DeployerKeyGen:    keyGen,
 			DeployerSignerGen: signerGen,
 			ProgramsPath:      programsPath,
-			KeypairDirPath:    programsPath, // Use the same path for keypair storage
+			KeypairDirPath:    keypairDir,
 		},
 	).Initialize(ctx)
 	if err != nil {
+		_ = os.RemoveAll(keypairDir)
+
 		return nil, fmt.Errorf("failed to initialize Solana chain %d: %w", selector, err)
 	}
 
