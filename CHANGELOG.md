@@ -1,5 +1,13 @@
 # chainlink-deployments-framework
 
+## 0.134.1
+
+### Patch Changes
+
+- [#1236](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1236) [`87aaf57`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/87aaf57284735088ed318bd7fedce9e510cb5b4f) Thanks [@graham-chainlink](https://github.com/graham-chainlink)! - fix(mcms): recover from a panic in a post-proposal hook in `execute-fork` and write the panic message to the report file
+
+- [#1238](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1238) [`6cddee1`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/6cddee1bf626c87b989db75c8586acce3c7428d6) Thanks [@cawthorne](https://github.com/cawthorne)! - fix(solana): write the deployer keypair for the Solana CLI to a private temporary directory instead of the programs directory, so jobs that commit a run's changed files can't commit the deployer's private key
+
 ## 0.134.0
 
 ### Minor Changes
