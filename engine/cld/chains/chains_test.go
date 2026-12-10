@@ -6,6 +6,8 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/crypto"
@@ -18,6 +20,7 @@ import (
 	"github.com/smartcontractkit/chainlink-deployments-framework/pkg/logger"
 
 	"github.com/smartcontractkit/chainlink-deployments-framework/chain/evm/gas"
+	fsolana "github.com/smartcontractkit/chainlink-deployments-framework/chain/solana"
 	"github.com/smartcontractkit/chainlink-deployments-framework/engine/cld/config"
 	cfgenv "github.com/smartcontractkit/chainlink-deployments-framework/engine/cld/config/env"
 	cfgnet "github.com/smartcontractkit/chainlink-deployments-framework/engine/cld/config/network"
@@ -1123,6 +1126,21 @@ func Test_ChainLoaderSolana_Load(t *testing.T) {
 
 				assert.Equal(t, tt.giveSelector, chain.ChainSelector())
 				assert.Equal(t, "solana", chain.Family())
+
+				// The deployer keypair is written outside the programs directory, readable only
+				// by its owner.
+				solChain, ok := chain.(fsolana.Chain)
+				require.True(t, ok)
+				keypairDir := filepath.Dir(solChain.KeypairPath)
+				t.Cleanup(func() { _ = os.RemoveAll(keypairDir) })
+				assert.NotEqual(t, programsPath, keypairDir)
+				assert.NoFileExists(t, filepath.Join(programsPath, "authority-keypair.json"))
+				dirInfo, err := os.Stat(keypairDir)
+				require.NoError(t, err)
+				assert.Equal(t, os.FileMode(0o700), dirInfo.Mode().Perm())
+				keyInfo, err := os.Stat(solChain.KeypairPath)
+				require.NoError(t, err)
+				assert.Equal(t, os.FileMode(0o600), keyInfo.Mode().Perm())
 			}
 		})
 	}
