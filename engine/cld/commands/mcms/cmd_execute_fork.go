@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -282,28 +283,55 @@ func executeFork(
 	if hookErr != nil {
 		lggr.Warnw("failed to run proposal hooks", "err", hookErr)
 	}
+	// A hook error is only a warning. A hook panic is different: it must reach the report file.
+	_, hooksPanicked := errors.AsType[postProposalHooksPanicError](hookErr)
 
 	if execErr != nil {
 		lggr.Warnw("Timelock.execute() - failure; starting calling individual ops for debugging", "err", execErr)
 		derr := diagnoseTimelockRevert(ctx, lggr, anvilClient.URL, cfg.chainSelector, cfg.timelockProposal.Operations,
 			timelockAddress, cfg.env.ExistingAddresses, cfg.proposalCtx)
+		cause := execErr
 		if derr != nil {
 			lggr.Errorw("Diagnosis results", "err", derr)
-			return ForkTestFailedError{stage: "Timelock.execute", cause: derr}
+			cause = derr
+		}
+		if hooksPanicked {
+			cause = errors.Join(cause, hookErr)
 		}
 
-		return ForkTestFailedError{stage: "Timelock.execute", cause: execErr}
+		return ForkTestFailedError{stage: "Timelock.execute", cause: cause}
 	}
 
 	lggr.Info("Timelock.execute() - success")
 
+	if hooksPanicked {
+		return ForkTestFailedError{stage: "PostProposalHooks", cause: hookErr}
+	}
+
 	return nil
+}
+
+// postProposalHooksPanicError is the error that runPostProposalHooks returns when a hook panics.
+type postProposalHooksPanicError struct {
+	value any
+}
+
+func (e postProposalHooksPanicError) Error() string {
+	return fmt.Sprintf("post-proposal hooks panicked: %v", e.value)
 }
 
 func runPostProposalHooks(
 	lggr logger.Logger, forkCfg *forkConfig, mcmsCfg Config, reports []cldfchangeset.MCMSTimelockExecuteReport,
 	execError string,
-) error {
+) (err error) {
+	// A panic in a hook must not crash the command. The command must still save the report file.
+	defer func() {
+		if r := recover(); r != nil {
+			lggr.Errorw("post-proposal hooks panicked", "panic", r, "stack", string(debug.Stack()))
+			err = postProposalHooksPanicError{value: r}
+		}
+	}()
+
 	if mcmsCfg.LoadChangesets == nil {
 		lggr.Debug("LoadChangesets function not set in mcms config; skipping proposal hooks")
 		return nil
@@ -320,7 +348,7 @@ func runPostProposalHooks(
 	forkContext := &cldfchangeset.EVMForkContext{ChainConfig: chainConfig, Client: forkClient}
 	forkCfg.env.Name = forkCfg.envStr // ensure hooks load the correct env config for the fork
 
-	err := runHooksInternal(mcmsCfg, forkCfg.env, forkCfg.timelockProposal, reports, execError, forkContext)
+	err = runHooksInternal(mcmsCfg, forkCfg.env, forkCfg.timelockProposal, reports, execError, forkContext)
 	if err != nil {
 		return fmt.Errorf("failed to run post-proposal hooks: %w", err)
 	}
