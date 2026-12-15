@@ -12,12 +12,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/avast/retry-go/v4"
+
 	"github.com/smartcontractkit/chainlink-deployments-framework/pkg/logger"
 )
 
 const (
 	manifestHTTPTimeout = 30 * time.Second
 	maxManifestBytes    = 10 << 20 // 10 MiB
+
+	manifestFetchAttempts = 3
+	manifestRetryDelay    = 500 * time.Millisecond
 )
 
 // LoadOption configures how an RPC manifest is loaded.
@@ -58,7 +63,7 @@ func Load(ctx context.Context, manifestURL string, opts ...LoadOption) (*Manifes
 		return nil, errors.New("rpc manifest url must be an http(s) url with a host")
 	}
 
-	data, err := fetchHTTP(ctx, u.String())
+	data, err := fetchHTTP(ctx, u.String(), manifestRetryDelay)
 	if err != nil {
 		return nil, err
 	}
@@ -111,13 +116,29 @@ func parseChainSelector(raw string) (uint64, error) {
 	return selector, nil
 }
 
-func fetchHTTP(ctx context.Context, manifestURL string) ([]byte, error) {
+// fetchHTTP fetches the manifest, retrying connection errors, 429s and 5xx responses with
+// jittered exponential backoff starting at retryDelay.
+func fetchHTTP(ctx context.Context, manifestURL string, retryDelay time.Duration) ([]byte, error) {
+	client := &http.Client{Timeout: manifestHTTPTimeout}
+
+	return retry.DoWithData(
+		func() ([]byte, error) { return fetchOnce(ctx, client, manifestURL) },
+		retry.Context(ctx),
+		retry.Attempts(manifestFetchAttempts),
+		retry.Delay(retryDelay),
+		retry.MaxJitter(retryDelay/2),
+		retry.DelayType(retry.CombineDelay(retry.BackOffDelay, retry.RandomDelay)),
+		retry.LastErrorOnly(true),
+	)
+}
+
+// fetchOnce makes a single manifest request. Failures that a retry cannot fix are unrecoverable.
+func fetchOnce(ctx context.Context, client *http.Client, manifestURL string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, manifestURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create rpc manifest request: %w", redactURLError(err))
+		return nil, retry.Unrecoverable(fmt.Errorf("failed to create rpc manifest request: %w", redactURLError(err)))
 	}
 
-	client := &http.Client{Timeout: manifestHTTPTimeout}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch rpc manifest: %w", redactURLError(err))
@@ -125,7 +146,12 @@ func fetchHTTP(ctx context.Context, manifestURL string) ([]byte, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("failed to fetch rpc manifest: unexpected status %d", resp.StatusCode)
+		err = fmt.Errorf("failed to fetch rpc manifest: unexpected status %d", resp.StatusCode)
+		if resp.StatusCode != http.StatusTooManyRequests && resp.StatusCode < http.StatusInternalServerError {
+			return nil, retry.Unrecoverable(err)
+		}
+
+		return nil, err
 	}
 
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxManifestBytes+1))
@@ -133,7 +159,7 @@ func fetchHTTP(ctx context.Context, manifestURL string) ([]byte, error) {
 		return nil, fmt.Errorf("failed to read rpc manifest body: %w", err)
 	}
 	if len(data) > maxManifestBytes {
-		return nil, fmt.Errorf("rpc manifest response exceeds max size of %d bytes", maxManifestBytes)
+		return nil, retry.Unrecoverable(fmt.Errorf("rpc manifest response exceeds max size of %d bytes", maxManifestBytes))
 	}
 
 	return data, nil

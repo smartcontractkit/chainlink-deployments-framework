@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -25,7 +27,7 @@ func Test_fetchHTTP(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		data, err := fetchHTTP(context.Background(), srv.URL)
+		data, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
 		require.NoError(t, err)
 		assert.JSONEq(t, `[{"ChainSelector":"1"}]`, string(data))
 	})
@@ -39,10 +41,68 @@ func Test_fetchHTTP(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		_, err := fetchHTTP(context.Background(), srv.URL)
+		_, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "status 500")
 		assert.NotContains(t, err.Error(), "boom")
+	})
+
+	t.Run("retries a dropped connection", func(t *testing.T) {
+		t.Parallel()
+
+		var calls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			if calls.Add(1) == 1 {
+				// Close the connection without a response, which the client sees as EOF.
+				conn, _, err := w.(http.Hijacker).Hijack()
+				if err == nil {
+					_ = conn.Close()
+				}
+
+				return
+			}
+			_, _ = w.Write([]byte(`[]`))
+		}))
+		defer srv.Close()
+
+		data, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
+		require.NoError(t, err)
+		assert.Equal(t, "[]", string(data))
+		assert.Equal(t, int32(2), calls.Load())
+	})
+
+	t.Run("retries 5xx and 429 up to the attempt limit", func(t *testing.T) {
+		t.Parallel()
+
+		for _, status := range []int{http.StatusBadGateway, http.StatusTooManyRequests} {
+			var calls atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				calls.Add(1)
+				w.WriteHeader(status)
+			}))
+
+			_, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
+			srv.Close()
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "unexpected status")
+			assert.Equal(t, int32(manifestFetchAttempts), calls.Load())
+		}
+	})
+
+	t.Run("does not retry other 4xx", func(t *testing.T) {
+		t.Parallel()
+
+		var calls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			calls.Add(1)
+			w.WriteHeader(http.StatusNotFound)
+		}))
+		defer srv.Close()
+
+		_, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "status 404")
+		assert.Equal(t, int32(1), calls.Load())
 	})
 
 	t.Run("oversize response is rejected", func(t *testing.T) {
@@ -55,7 +115,7 @@ func Test_fetchHTTP(t *testing.T) {
 		}))
 		defer srv.Close()
 
-		_, err := fetchHTTP(context.Background(), srv.URL)
+		_, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "exceeds max size")
 	})
@@ -72,7 +132,7 @@ func Test_fetchHTTP(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 
-		_, err := fetchHTTP(ctx, srv.URL)
+		_, err := fetchHTTP(ctx, srv.URL, time.Millisecond)
 		require.Error(t, err)
 	})
 
@@ -84,7 +144,7 @@ func Test_fetchHTTP(t *testing.T) {
 		srv.Close()
 
 		for _, manifestURL := range []string{unreachable, "http://user:secret@[::1]:namedport/bad"} {
-			_, err := fetchHTTP(context.Background(), manifestURL)
+			_, err := fetchHTTP(context.Background(), manifestURL, time.Millisecond)
 			require.Error(t, err)
 			assert.NotContains(t, err.Error(), "secret")
 		}
