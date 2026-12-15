@@ -1,5 +1,11 @@
 # chainlink-deployments-framework
 
+## 0.134.2
+
+### Patch Changes
+
+- [#1239](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1239) [`47fee70`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/47fee7093a0302c4b67ec9928e5d94cde7ed2cef) Thanks [@HelloKashif](https://github.com/HelloKashif)! - fix(config): retry RPC manifest fetches that fail on a dropped connection, a 429 or a 5xx, with exponential backoff, so a transient proxy error no longer fails the whole network load
+
 ## 0.134.1
 
 ### Patch Changes
