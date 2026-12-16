@@ -71,6 +71,29 @@ func Test_fetchHTTP(t *testing.T) {
 		assert.Equal(t, int32(2), calls.Load())
 	})
 
+	t.Run("keeps retrying a connection that drops on every attempt but the last", func(t *testing.T) {
+		t.Parallel()
+
+		var calls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			if calls.Add(1) < manifestFetchAttempts {
+				conn, _, err := w.(http.Hijacker).Hijack()
+				if err == nil {
+					_ = conn.Close()
+				}
+
+				return
+			}
+			_, _ = w.Write([]byte(`[]`))
+		}))
+		defer srv.Close()
+
+		data, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
+		require.NoError(t, err)
+		assert.Equal(t, "[]", string(data))
+		assert.Equal(t, int32(manifestFetchAttempts), calls.Load())
+	})
+
 	t.Run("retries 5xx and 429 up to the attempt limit", func(t *testing.T) {
 		t.Parallel()
 

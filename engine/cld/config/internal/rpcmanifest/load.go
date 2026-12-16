@@ -21,8 +21,11 @@ const (
 	manifestHTTPTimeout = 30 * time.Second
 	maxManifestBytes    = 10 << 20 // 10 MiB
 
-	manifestFetchAttempts = 3
-	manifestRetryDelay    = 500 * time.Millisecond
+	// The manifest proxy can drop connections for several seconds at a time, so the retries span
+	// about 20s (delays of ~1s, 2s, 4s, 8s, 8s) instead of giving up within a couple of seconds.
+	manifestFetchAttempts = 6
+	manifestRetryDelay    = time.Second
+	manifestRetryMaxDelay = 8 * time.Second
 )
 
 // LoadOption configures how an RPC manifest is loaded.
@@ -117,7 +120,7 @@ func parseChainSelector(raw string) (uint64, error) {
 }
 
 // fetchHTTP fetches the manifest, retrying connection errors, 429s and 5xx responses with
-// jittered exponential backoff starting at retryDelay.
+// jittered exponential backoff starting at retryDelay and capped at manifestRetryMaxDelay.
 func fetchHTTP(ctx context.Context, manifestURL string, retryDelay time.Duration) ([]byte, error) {
 	client := &http.Client{Timeout: manifestHTTPTimeout}
 
@@ -126,6 +129,7 @@ func fetchHTTP(ctx context.Context, manifestURL string, retryDelay time.Duration
 		retry.Context(ctx),
 		retry.Attempts(manifestFetchAttempts),
 		retry.Delay(retryDelay),
+		retry.MaxDelay(manifestRetryMaxDelay),
 		retry.MaxJitter(retryDelay/2),
 		retry.DelayType(retry.CombineDelay(retry.BackOffDelay, retry.RandomDelay)),
 		retry.LastErrorOnly(true),
