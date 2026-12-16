@@ -1,5 +1,11 @@
 # chainlink-deployments-framework
 
+## 0.134.3
+
+### Patch Changes
+
+- [#1241](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1241) [`386c759`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/386c75980d4e5b17c5bad3ec0988b686a7b8f6ca) Thanks [@agusaldasoro](https://github.com/agusaldasoro)! - fix(config): retry RPC manifest fetches for about 23s (6 attempts, backoff from 1s capped at 8s) instead of about 1.5s, since the manifest proxy can drop connections for several seconds and the shorter window still failed with `failed to fetch rpc manifest: EOF`
+
 ## 0.134.2
 
 ### Patch Changes
