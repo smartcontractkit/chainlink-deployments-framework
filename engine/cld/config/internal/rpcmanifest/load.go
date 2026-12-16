@@ -22,7 +22,7 @@ const (
 	maxManifestBytes    = 10 << 20 // 10 MiB
 
 	// The manifest proxy can drop connections for several seconds at a time, so the retries span
-	// about 20s (delays of ~1s, 2s, 4s, 8s, 8s) instead of giving up within a couple of seconds.
+	// about 23s (delays of ~1s, 2s, 4s, 8s, 8s) instead of giving up within a couple of seconds.
 	manifestFetchAttempts = 6
 	manifestRetryDelay    = time.Second
 	manifestRetryMaxDelay = 8 * time.Second
