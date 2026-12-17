@@ -25,9 +25,9 @@ func Test_fetchHTTP(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(`[{"ChainSelector":"1"}]`))
 		}))
-		defer srv.Close()
+		t.Cleanup(srv.Close)
 
-		data, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
+		data, err := fetchHTTP(t.Context(), srv.URL, time.Millisecond)
 		require.NoError(t, err)
 		assert.JSONEq(t, `[{"ChainSelector":"1"}]`, string(data))
 	})
@@ -39,9 +39,9 @@ func Test_fetchHTTP(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 			_, _ = w.Write([]byte("boom"))
 		}))
-		defer srv.Close()
+		t.Cleanup(srv.Close)
 
-		_, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
+		_, err := fetchHTTP(t.Context(), srv.URL, time.Millisecond)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "status 500")
 		assert.NotContains(t, err.Error(), "boom")
@@ -63,9 +63,9 @@ func Test_fetchHTTP(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`[]`))
 		}))
-		defer srv.Close()
+		t.Cleanup(srv.Close)
 
-		data, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
+		data, err := fetchHTTP(t.Context(), srv.URL, time.Millisecond)
 		require.NoError(t, err)
 		assert.Equal(t, "[]", string(data))
 		assert.Equal(t, int32(2), calls.Load())
@@ -86,9 +86,9 @@ func Test_fetchHTTP(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`[]`))
 		}))
-		defer srv.Close()
+		t.Cleanup(srv.Close)
 
-		data, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
+		data, err := fetchHTTP(t.Context(), srv.URL, time.Millisecond)
 		require.NoError(t, err)
 		assert.Equal(t, "[]", string(data))
 		assert.Equal(t, int32(manifestFetchAttempts), calls.Load())
@@ -104,7 +104,7 @@ func Test_fetchHTTP(t *testing.T) {
 				w.WriteHeader(status)
 			}))
 
-			_, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
+			_, err := fetchHTTP(t.Context(), srv.URL, time.Millisecond)
 			srv.Close()
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "unexpected status")
@@ -120,9 +120,9 @@ func Test_fetchHTTP(t *testing.T) {
 			calls.Add(1)
 			w.WriteHeader(http.StatusNotFound)
 		}))
-		defer srv.Close()
+		t.Cleanup(srv.Close)
 
-		_, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
+		_, err := fetchHTTP(t.Context(), srv.URL, time.Millisecond)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "status 404")
 		assert.Equal(t, int32(1), calls.Load())
@@ -136,9 +136,9 @@ func Test_fetchHTTP(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(big))
 		}))
-		defer srv.Close()
+		t.Cleanup(srv.Close)
 
-		_, err := fetchHTTP(context.Background(), srv.URL, time.Millisecond)
+		_, err := fetchHTTP(t.Context(), srv.URL, time.Millisecond)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "exceeds max size")
 	})
@@ -150,9 +150,9 @@ func Test_fetchHTTP(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(`[]`))
 		}))
-		defer srv.Close()
+		t.Cleanup(srv.Close)
 
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
 		_, err := fetchHTTP(ctx, srv.URL, time.Millisecond)
@@ -167,7 +167,7 @@ func Test_fetchHTTP(t *testing.T) {
 		srv.Close()
 
 		for _, manifestURL := range []string{unreachable, "http://user:secret@[::1]:namedport/bad"} {
-			_, err := fetchHTTP(context.Background(), manifestURL, time.Millisecond)
+			_, err := fetchHTTP(t.Context(), manifestURL, time.Millisecond)
 			require.Error(t, err)
 			assert.NotContains(t, err.Error(), "secret")
 		}
@@ -207,7 +207,7 @@ func Test_Load(t *testing.T) {
 
 		manifestURL := strings.Replace(serveManifest(t, `[]`), "http://", "HTTP://user:secret@", 1) + "?token=x#frag"
 
-		manifest, err := Load(context.Background(), " "+manifestURL+" ")
+		manifest, err := Load(t.Context(), " "+manifestURL+" ")
 		require.NoError(t, err)
 		assert.Regexp(t, `^http://127\.0\.0\.1:\d+$`, manifest.baseURL)
 	})
@@ -216,7 +216,7 @@ func Test_Load(t *testing.T) {
 		t.Parallel()
 
 		for _, give := range []string{"", "   ", "ftp://example.com/rpcs.json", "rpcs.json", "https:///rpcs.json"} {
-			_, err := Load(context.Background(), give)
+			_, err := Load(t.Context(), give)
 			require.ErrorContains(t, err, "must be an http(s) url", "source %q", give)
 		}
 	})
@@ -224,7 +224,7 @@ func Test_Load(t *testing.T) {
 	t.Run("unparseable url error does not leak the url", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Load(context.Background(), "http://user:secret@[::1]:namedport/bad")
+		_, err := Load(t.Context(), "http://user:secret@[::1]:namedport/bad")
 		require.ErrorContains(t, err, "failed to parse rpc manifest url")
 		assert.NotContains(t, err.Error(), "secret")
 	})
@@ -232,7 +232,7 @@ func Test_Load(t *testing.T) {
 	t.Run("malformed JSON is an error", func(t *testing.T) {
 		t.Parallel()
 
-		_, err := Load(context.Background(), serveManifest(t, `not json`))
+		_, err := Load(t.Context(), serveManifest(t, `not json`))
 		require.ErrorContains(t, err, "unmarshal rpc manifest")
 	})
 
@@ -246,7 +246,7 @@ func Test_Load(t *testing.T) {
 			{"ChainSelector": "1", "Names": {"Canonical": "chain-one-dup"}}
 		]`)
 
-		manifest, err := Load(context.Background(), manifestURL, WithLogger(logger.Test(t)))
+		manifest, err := Load(t.Context(), manifestURL, WithLogger(logger.Test(t)))
 		require.NoError(t, err)
 
 		require.Len(t, manifest.chains, 1)
@@ -256,7 +256,7 @@ func Test_Load(t *testing.T) {
 	t.Run("invalid selectors are skipped without a logger option", func(t *testing.T) {
 		t.Parallel()
 
-		manifest, err := Load(context.Background(), serveManifest(t, `[{"ChainSelector": "-1"}]`))
+		manifest, err := Load(t.Context(), serveManifest(t, `[{"ChainSelector": "-1"}]`))
 		require.NoError(t, err)
 		assert.Empty(t, manifest.chains)
 	})
