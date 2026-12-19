@@ -3,6 +3,7 @@ package network
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -19,6 +20,10 @@ type EVMMetadata struct {
 	IsZkSync     *bool           `yaml:"is_zksync,omitempty"`
 	GasConfig    *gas.Config     `yaml:"gas_config,omitempty"`
 	BalanceCheck *balance.Params `yaml:"balance_check,omitempty"`
+	// RPCTimeout overrides how long the EVM chain loader waits for each RPC request
+	// before it cancels the request and retries. Give it as a duration string, such as "30s".
+	// When unset, the loader's default (5s) applies. Raise it for chains where some calls are slow.
+	RPCTimeout *time.Duration `yaml:"rpc_timeout,omitempty"`
 }
 
 // StellarMetadata holds metadata specific to Stellar networks.
