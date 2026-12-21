@@ -1,5 +1,11 @@
 # chainlink-deployments-framework
 
+## 0.136.0
+
+### Minor Changes
+
+- [#1247](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1247) [`2b1efd4`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/2b1efd44105a64ccd733befbe81c213f85911d63) Thanks [@amit-momin](https://github.com/amit-momin)! - Added configurable RPC timeout metadata
+
 ## 0.135.0
 
 ### Minor Changes
