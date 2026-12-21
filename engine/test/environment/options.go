@@ -15,15 +15,16 @@ import (
 
 // Assign the chain container loader constructors to local variables to allow for stubbing in tests.
 var (
-	newAptosContainerLoader         = onchain.NewAptosContainerLoader
-	newSolanaContainerLoader        = onchain.NewSolanaContainerLoader
-	newStellarContainerLoader       = onchain.NewStellarContainerLoader
-	newSuiContainerLoader           = onchain.NewSuiContainerLoader
-	newSuiContainerLoaderWithConfig = onchain.NewSuiContainerLoaderWithConfig
-	newTonContainerLoader           = onchain.NewTonContainerLoader
-	newTonContainerLoaderWithConfig = onchain.NewTonContainerLoaderWithConfig
-	newTronContainerLoader          = onchain.NewTronContainerLoader
-	newZKSyncContainerLoader        = onchain.NewZKSyncContainerLoader
+	newAptosContainerLoader            = onchain.NewAptosContainerLoader
+	newSolanaContainerLoader           = onchain.NewSolanaContainerLoader
+	newSolanaContainerLoaderWithConfig = onchain.NewSolanaContainerLoaderWithConfig
+	newStellarContainerLoader          = onchain.NewStellarContainerLoader
+	newSuiContainerLoader              = onchain.NewSuiContainerLoader
+	newSuiContainerLoaderWithConfig    = onchain.NewSuiContainerLoaderWithConfig
+	newTonContainerLoader              = onchain.NewTonContainerLoader
+	newTonContainerLoaderWithConfig    = onchain.NewTonContainerLoaderWithConfig
+	newTronContainerLoader             = onchain.NewTronContainerLoader
+	newZKSyncContainerLoader           = onchain.NewZKSyncContainerLoader
 )
 
 // LoadOpt is a configuration function that sets environment components during loading.
@@ -139,6 +140,22 @@ func WithSolanaContainer(
 	t.Helper()
 
 	return withChainLoader(t, newSolanaContainerLoader(programsPath, programIDs), selectors)
+}
+
+// WithSolanaContainerWithConfig loads Solana blockchain container instances with custom
+// configuration for specified chain selectors.
+//
+// Requires programsPath and programIDs for initial container setup.
+func WithSolanaContainerWithConfig(
+	t *testing.T,
+	selectors []uint64,
+	programsPath string,
+	programIDs map[string]string,
+	cfg onchain.SolanaContainerConfig,
+) LoadOpt {
+	t.Helper()
+
+	return withChainLoader(t, newSolanaContainerLoaderWithConfig(programsPath, programIDs, cfg), selectors)
 }
 
 // WithSolanaContainerN loads n Solana blockchain instances using Docker containers.

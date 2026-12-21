@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"runtime"
 	"testing"
 
 	chainsel "github.com/smartcontractkit/chain-selectors"
@@ -10,6 +11,44 @@ import (
 	"github.com/smartcontractkit/chainlink-deployments-framework/chain/internal/testutils"
 	"github.com/smartcontractkit/chainlink-deployments-framework/chain/solana"
 )
+
+func Test_solanaValidatorImage(t *testing.T) {
+	t.Parallel()
+
+	require.Equal(t, "custom/validator:agave-4.4.1", solanaValidatorImage("custom/validator:agave-4.4.1"))
+
+	var wantDefault string
+	if runtime.GOOS == "linux" {
+		switch runtime.GOARCH {
+		case "amd64":
+			wantDefault = "solanalabs/solana:v1.18.26"
+		case "arm64":
+			wantDefault = "public.ecr.aws/w0i8p0z9/solana-validator:main-1dcdbc4"
+		}
+	}
+	require.Equal(t, wantDefault, solanaValidatorImage(""))
+}
+
+func Test_CTFChainProvider_blockchainInput(t *testing.T) {
+	t.Parallel()
+
+	p := NewCTFChainProvider(t, chainsel.SOLANA_DEVNET.Selector, CTFChainProviderConfig{
+		ProgramsPath:             "/programs",
+		ProgramIDs:               map[string]string{"test_program": "program-id"},
+		Image:                    "custom/validator:agave-4.4.1",
+		DockerCmdParamsOverrides: []string{"--alpenglow", "--ticks-per-slot", "16"},
+	})
+
+	input := p.blockchainInput("chain-id", 8899, "admin-pubkey")
+
+	require.Equal(t, "custom/validator:agave-4.4.1", input.Image)
+	require.Equal(t, []string{"--alpenglow", "--ticks-per-slot", "16"}, input.DockerCmdParamsOverrides)
+	require.Equal(t, "chain-id", input.ChainID)
+	require.Equal(t, "8899", input.Port)
+	require.Equal(t, "admin-pubkey", input.PublicKey)
+	require.Equal(t, "/programs", input.ContractsDir)
+	require.Equal(t, map[string]string{"test_program": "program-id"}, input.SolanaPrograms)
+}
 
 func Test_CTFChainProviderConfig_validate(t *testing.T) {
 	t.Parallel()
