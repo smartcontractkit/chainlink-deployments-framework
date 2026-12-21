@@ -608,13 +608,16 @@ func (l *chainLoaderEVM) Load(ctx context.Context, selector uint64) (fchain.Bloc
 	// Define the confirm function to use for transaction confirmation.
 	confirmFunctor := l.confirmFunctor(network, l.cfg.EVM.Seth)
 
+	settings := l.evmMetadataFromNetwork(network, selector)
+	gasConfig, isZkSyncVM := settings.gasConfig, settings.isZkSyncVM
+
 	// Define the client options to use for the MultiClient.
 	clientOpts := []func(client *evmclient.MultiClient){
 		func(client *evmclient.MultiClient) {
 			client.RetryConfig = evmclient.RetryConfig{
 				Attempts:           5,                     // assuming failure rate is 20%, this will take 5 attempts to succeed
 				Delay:              10 * time.Millisecond, // this is a very short delay, we want to be fast in this case
-				Timeout:            5 * time.Second,
+				Timeout:            settings.rpcTimeout,
 				DialAttempts:       5,
 				DialDelay:          10 * time.Millisecond,
 				DialTimeout:        2 * time.Second,
@@ -626,8 +629,6 @@ func (l *chainLoaderEVM) Load(ctx context.Context, selector uint64) (fchain.Bloc
 			}
 		},
 	}
-
-	gasConfig, isZkSyncVM := l.evmMetadataFromNetwork(network, selector)
 
 	var c fchain.BlockChain
 
@@ -670,27 +671,58 @@ func (l *chainLoaderEVM) Load(ctx context.Context, selector uint64) (fchain.Bloc
 	return c, nil
 }
 
-// evmMetadataFromNetwork decodes EVMMetadata once per chain load and derives gas config
-// and zkSync classification from the result.
-func (l *chainLoaderEVM) evmMetadataFromNetwork(network cfgnet.Network, selector uint64) (*evmgas.Config, bool) {
+// evmDefaultRPCTimeout is how long the EVM chain loader waits for each RPC request when the
+// network metadata does not set rpc_timeout.
+const evmDefaultRPCTimeout = 5 * time.Second
+
+// evmMinRPCTimeout is the smallest rpc_timeout accepted from network metadata. A smaller value is
+// almost always a bare number that YAML read as nanoseconds (rpc_timeout: 30) rather than a
+// duration string (rpc_timeout: 30s).
+const evmMinRPCTimeout = time.Second
+
+// evmNetworkSettings holds the chain loader settings derived from a network's EVMMetadata.
+type evmNetworkSettings struct {
+	gasConfig  *evmgas.Config
+	isZkSyncVM bool
+	rpcTimeout time.Duration
+}
+
+// evmMetadataFromNetwork decodes EVMMetadata once per chain load and derives gas config,
+// zkSync classification and the per-request RPC timeout from the result.
+func (l *chainLoaderEVM) evmMetadataFromNetwork(network cfgnet.Network, selector uint64) evmNetworkSettings {
+	settings := evmNetworkSettings{
+		isZkSyncVM: fevm.IsZkSyncVM(selector),
+		rpcTimeout: evmDefaultRPCTimeout,
+	}
+
 	if network.Metadata == nil {
-		return nil, fevm.IsZkSyncVM(selector)
+		return settings
 	}
 
 	md, err := cfgnet.DecodeMetadata[cfgnet.EVMMetadata](network.Metadata)
 	if err != nil {
-		l.lggr.Warnw("Failed to decode EVM network metadata; falling back to hardcoded zkSync classification and skipping gas defaults",
+		l.lggr.Warnw("Failed to decode EVM network metadata; falling back to hardcoded zkSync classification, the default RPC timeout and no gas defaults",
 			"selector", selector, "error", err)
 
-		return nil, fevm.IsZkSyncVM(selector)
+		return settings
 	}
 
-	isZkSyncVM := fevm.IsZkSyncVM(selector)
 	if md.IsZkSync != nil {
-		isZkSyncVM = *md.IsZkSync
+		settings.isZkSyncVM = *md.IsZkSync
+	}
+	settings.gasConfig = md.GasConfig
+
+	if md.RPCTimeout != nil {
+		if *md.RPCTimeout < evmMinRPCTimeout {
+			l.lggr.Warnw("Ignoring EVM network metadata rpc_timeout below the minimum; using the default RPC timeout instead",
+				"selector", selector, "rpc_timeout", md.RPCTimeout.String(), "minimum", evmMinRPCTimeout.String(),
+				"using", evmDefaultRPCTimeout.String())
+		} else {
+			settings.rpcTimeout = *md.RPCTimeout
+		}
 	}
 
-	return md.GasConfig, isZkSyncVM
+	return settings
 }
 
 // toRPCs converts a network to a slice of RPCs for a specific chain ID.

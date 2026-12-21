@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/gagliardetto/solana-go"
@@ -1783,8 +1784,8 @@ func Test_chainLoaderEVM_evmMetadataFromNetwork_zkSync(t *testing.T) {
 			t.Parallel()
 
 			network := cfgnet.Network{ChainSelector: tt.selector, Metadata: tt.metadata}
-			_, isZkSyncVM := l.evmMetadataFromNetwork(network, tt.selector)
-			assert.Equal(t, tt.want, isZkSyncVM)
+			settings := l.evmMetadataFromNetwork(network, tt.selector)
+			assert.Equal(t, tt.want, settings.isZkSyncVM)
 		})
 	}
 }
@@ -1835,8 +1836,67 @@ func Test_chainLoaderEVM_evmMetadataFromNetwork_gasConfig(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			l := &chainLoaderEVM{lggr: logger.Test(t)}
-			gasConfig, _ := l.evmMetadataFromNetwork(tt.network, tt.network.ChainSelector)
-			tt.assertCfg(t, gasConfig)
+			settings := l.evmMetadataFromNetwork(tt.network, tt.network.ChainSelector)
+			tt.assertCfg(t, settings.gasConfig)
+		})
+	}
+}
+
+func Test_chainLoaderEVM_evmMetadataFromNetwork_rpcTimeout(t *testing.T) {
+	t.Parallel()
+
+	selector := chainsel.ETHEREUM_TESTNET_SEPOLIA_ZKSYNC_1.Selector
+
+	tests := []struct {
+		name     string
+		metadata any
+		want     time.Duration
+	}{
+		{
+			name:     "no metadata uses the default",
+			metadata: nil,
+			want:     evmDefaultRPCTimeout,
+		},
+		{
+			name:     "metadata without rpc_timeout uses the default",
+			metadata: map[string]any{"is_zksync": true},
+			want:     evmDefaultRPCTimeout,
+		},
+		{
+			name:     "duration string overrides the default",
+			metadata: map[string]any{"rpc_timeout": "30s"},
+			want:     30 * time.Second,
+		},
+		{
+			name:     "compound duration string is parsed",
+			metadata: map[string]any{"rpc_timeout": "1m30s"},
+			want:     90 * time.Second,
+		},
+		{
+			name:     "bare number is read as nanoseconds and ignored",
+			metadata: map[string]any{"rpc_timeout": 30},
+			want:     evmDefaultRPCTimeout,
+		},
+		{
+			name:     "value below the minimum is ignored",
+			metadata: map[string]any{"rpc_timeout": "500ms"},
+			want:     evmDefaultRPCTimeout,
+		},
+		{
+			name:     "invalid duration string falls back to the default",
+			metadata: map[string]any{"rpc_timeout": "soon"},
+			want:     evmDefaultRPCTimeout,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			l := &chainLoaderEVM{lggr: logger.Test(t)}
+			network := cfgnet.Network{ChainSelector: selector, Metadata: tt.metadata}
+			settings := l.evmMetadataFromNetwork(network, selector)
+			assert.Equal(t, tt.want, settings.rpcTimeout)
 		})
 	}
 }
