@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"runtime"
 	"testing"
 
 	chainsel "github.com/smartcontractkit/chain-selectors"
@@ -10,6 +11,23 @@ import (
 	"github.com/smartcontractkit/chainlink-deployments-framework/chain/internal/testutils"
 	"github.com/smartcontractkit/chainlink-deployments-framework/chain/solana"
 )
+
+func Test_solanaValidatorImage(t *testing.T) {
+	t.Parallel()
+
+	require.Equal(t, "custom/validator:agave-4.4.1", solanaValidatorImage("custom/validator:agave-4.4.1"))
+
+	var wantDefault string
+	if runtime.GOOS == "linux" {
+		switch runtime.GOARCH {
+		case "amd64":
+			wantDefault = "solanalabs/solana:v1.18.26"
+		case "arm64":
+			wantDefault = "public.ecr.aws/w0i8p0z9/solana-validator:main-1dcdbc4"
+		}
+	}
+	require.Equal(t, wantDefault, solanaValidatorImage(""))
+}
 
 func Test_CTFChainProviderConfig_validate(t *testing.T) {
 	t.Parallel()

@@ -28,3 +28,19 @@ func Test_NewContainerLoaderSolana(t *testing.T) {
 	// but we can verify it exists.
 	require.NotNil(t, loader.factory)
 }
+
+func Test_NewSolanaContainerLoaderWithConfig(t *testing.T) {
+	t.Parallel()
+
+	loader := NewSolanaContainerLoaderWithConfig(
+		"/test/programs",
+		map[string]string{},
+		SolanaContainerConfig{
+			Image:                    "custom/validator:agave-4.4.1",
+			DockerCmdParamsOverrides: []string{"--alpenglow", "--ticks-per-slot", "16"},
+		},
+	)
+	require.NotNil(t, loader)
+	assert.Equal(t, getTestSelectorsByFamily(chainselectors.FamilySolana), loader.selectors)
+	require.NotNil(t, loader.factory)
+}

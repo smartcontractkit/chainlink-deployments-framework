@@ -297,6 +297,26 @@ func TestLoader_Load_ChainOptions(t *testing.T) { //nolint:paralleltest // We ar
 			},
 		},
 		{
+			name: "Solana container with custom config by selectors",
+			opts: []LoadOpt{
+				WithSolanaContainerWithConfig(
+					t,
+					[]uint64{chainselectors.TEST_22222222222222222222222222222222222222222222.Selector},
+					t.TempDir(),
+					map[string]string{},
+					onchain.SolanaContainerConfig{
+						Image:                    "custom/validator:agave-4.4.1",
+						DockerCmdParamsOverrides: []string{"--alpenglow", "--ticks-per-slot", "16"},
+					},
+				),
+			},
+			wantBlockChainsLen: 1,
+			assert: func(t *testing.T, BlockChains fchain.BlockChains) {
+				t.Helper()
+				require.Len(t, BlockChains.SolanaChains(), 1)
+			},
+		},
+		{
 			name: "TON container with custom config by selectors",
 			opts: []LoadOpt{
 				WithTonContainerWithConfig(t, []uint64{chainselectors.TON_LOCALNET.Selector}, onchain.TonContainerConfig{
@@ -349,6 +369,7 @@ func stubContainerLoaders() func() {
 		oldTonContainerLoaderWithConfig = newTonContainerLoaderWithConfig
 		oldAptosContainerLoader         = newAptosContainerLoader
 		oldSolanaContainerLoader        = newSolanaContainerLoader
+		oldSolanaContainerLoaderWithCfg = newSolanaContainerLoaderWithConfig
 		oldZKSyncContainerLoader        = newZKSyncContainerLoader
 		oldTronContainerLoader          = newTronContainerLoader
 		oldSuiContainerLoader           = newSuiContainerLoader
@@ -385,6 +406,17 @@ func stubContainerLoaders() func() {
 				return fchainsolana.Chain{}, nil
 			})
 	}
+	newSolanaContainerLoaderWithConfig = func(
+		programsPath string, programIDs map[string]string, cfg onchain.SolanaContainerConfig,
+	) *onchain.ChainLoader {
+		return onchain.NewChainLoader(
+			[]uint64{chainselectors.TEST_22222222222222222222222222222222222222222222.Selector},
+			func(t *testing.T, selector uint64) (fchain.BlockChain, error) {
+				t.Helper()
+
+				return fchainsolana.Chain{}, nil
+			})
+	}
 	newZKSyncContainerLoader = makeChainLoaderStub([]uint64{chainselectors.TEST_90000051.Selector}, fchainevm.Chain{
 		Selector:   chainselectors.TEST_90000051.Selector,
 		IsZkSyncVM: true,
@@ -405,6 +437,7 @@ func stubContainerLoaders() func() {
 		newTonContainerLoaderWithConfig = oldTonContainerLoaderWithConfig
 		newAptosContainerLoader = oldAptosContainerLoader
 		newSolanaContainerLoader = oldSolanaContainerLoader
+		newSolanaContainerLoaderWithConfig = oldSolanaContainerLoaderWithCfg
 		newZKSyncContainerLoader = oldZKSyncContainerLoader
 		newTronContainerLoader = oldTronContainerLoader
 		newSuiContainerLoader = oldSuiContainerLoader

@@ -46,6 +46,15 @@ type CTFChainProviderConfig struct {
 	//
 	// Default: 0s (no delay)
 	WaitDelayAfterContainerStart time.Duration
+	// Optional: Image overrides the Solana validator container image.
+	//
+	// Default: the provider image for the current platform.
+	Image string
+	// Optional: DockerCmdParamsOverrides adds flags to the Solana validator command in the
+	// container. Use it to enable features such as Alpenglow.
+	//
+	// Default: none
+	DockerCmdParamsOverrides []string
 }
 
 // validate checks if the RPCChainProviderConfig is valid.
@@ -210,25 +219,15 @@ func (p *CTFChainProvider) startContainer(
 		// https://github.com/smartcontractkit/chainlink-testing-framework/blob/e109695d311e6ed42ca3194907571ce6454fae8d/framework/components/blockchain/blockchain.go#L39
 		ports := freeport.GetN(p.t, 2)
 
-		image := ""
-		// workaround on linux to load a separate image
-		if runtime.GOOS == "linux" {
-			switch runtime.GOARCH {
-			case "amd64":
-				image = "solanalabs/solana:v1.18.26"
-			case "arm64":
-				image = "public.ecr.aws/w0i8p0z9/solana-validator:main-1dcdbc4"
-			}
-		}
-
 		input := &blockchain.Input{
-			Image:          image,
-			Type:           blockchain.TypeSolana,
-			ChainID:        chainID,
-			PublicKey:      adminPubKey.String(),
-			Port:           strconv.Itoa(ports[0]),
-			ContractsDir:   p.config.ProgramsPath, // Programs are contracts in the context of CTF
-			SolanaPrograms: p.config.ProgramIDs,
+			Image:                    solanaValidatorImage(p.config.Image),
+			Type:                     blockchain.TypeSolana,
+			ChainID:                  chainID,
+			PublicKey:                adminPubKey.String(),
+			Port:                     strconv.Itoa(ports[0]),
+			ContractsDir:             p.config.ProgramsPath, // Programs are contracts in the context of CTF
+			SolanaPrograms:           p.config.ProgramIDs,
+			DockerCmdParamsOverrides: p.config.DockerCmdParamsOverrides,
 		}
 
 		output, rerr := blockchain.NewBlockchainNetwork(input)
@@ -261,6 +260,25 @@ func (p *CTFChainProvider) startContainer(
 	}
 
 	return httpURL, wsURL
+}
+
+// solanaValidatorImage returns the configured image, or the default image for the platform.
+func solanaValidatorImage(configured string) string {
+	if configured != "" {
+		return configured
+	}
+
+	// workaround on linux to load a separate image
+	if runtime.GOOS == "linux" {
+		switch runtime.GOARCH {
+		case "amd64":
+			return "solanalabs/solana:v1.18.26"
+		case "arm64":
+			return "public.ecr.aws/w0i8p0z9/solana-validator:main-1dcdbc4"
+		}
+	}
+
+	return ""
 }
 
 // checkSolanaNodeHealth checks the health of the Solana node by querying its health endpoint.
