@@ -314,6 +314,10 @@ func TestLoader_Load_ChainOptions(t *testing.T) { //nolint:paralleltest // We ar
 			assert: func(t *testing.T, BlockChains fchain.BlockChains) {
 				t.Helper()
 				require.Len(t, BlockChains.SolanaChains(), 1)
+				require.Equal(t, onchain.SolanaContainerConfig{
+					Image:                    "custom/validator:agave-4.4.1",
+					DockerCmdParamsOverrides: []string{"--alpenglow", "--ticks-per-slot", "16"},
+				}, gotSolanaContainerConfig)
 			},
 		},
 		{
@@ -358,6 +362,9 @@ func TestLoader_Load_ChainOptions(t *testing.T) { //nolint:paralleltest // We ar
 		})
 	}
 }
+
+// gotSolanaContainerConfig records the configuration received by the Solana container loader stub.
+var gotSolanaContainerConfig onchain.SolanaContainerConfig
 
 // stubContainerLoaders stubs out the container loaders to avoid having to spin up containers for each test.
 //
@@ -409,6 +416,7 @@ func stubContainerLoaders() func() {
 	newSolanaContainerLoaderWithConfig = func(
 		programsPath string, programIDs map[string]string, cfg onchain.SolanaContainerConfig,
 	) *onchain.ChainLoader {
+		gotSolanaContainerConfig = cfg
 		return onchain.NewChainLoader(
 			[]uint64{chainselectors.TEST_22222222222222222222222222222222222222222222.Selector},
 			func(t *testing.T, selector uint64) (fchain.BlockChain, error) {

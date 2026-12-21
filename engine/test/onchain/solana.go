@@ -38,15 +38,24 @@ func NewSolanaContainerLoaderWithConfig(
 		factory: func(t *testing.T, selector uint64) (fchain.BlockChain, error) {
 			t.Helper()
 
-			return solanaprov.NewCTFChainProvider(t, selector, solanaprov.CTFChainProviderConfig{
-				Once:                         once,
-				DeployerKeyGen:               solanaprov.PrivateKeyRandom(),
-				ProgramsPath:                 programsPath,
-				ProgramIDs:                   programIDs,
-				WaitDelayAfterContainerStart: 15 * time.Second, // we have slot errors that force retries if the chain is not given enough time to boot
-				Image:                        cfg.Image,
-				DockerCmdParamsOverrides:     cfg.DockerCmdParamsOverrides,
-			}).Initialize(t.Context())
+			return solanaprov.NewCTFChainProvider(
+				t, selector, solanaProviderConfig(programsPath, programIDs, cfg),
+			).Initialize(t.Context())
 		},
+	}
+}
+
+// solanaProviderConfig builds the CTF provider configuration for the Solana container loader.
+func solanaProviderConfig(
+	programsPath string, programIDs map[string]string, cfg SolanaContainerConfig,
+) solanaprov.CTFChainProviderConfig {
+	return solanaprov.CTFChainProviderConfig{
+		Once:                         once,
+		DeployerKeyGen:               solanaprov.PrivateKeyRandom(),
+		ProgramsPath:                 programsPath,
+		ProgramIDs:                   programIDs,
+		WaitDelayAfterContainerStart: 15 * time.Second, // we have slot errors that force retries if the chain is not given enough time to boot
+		Image:                        cfg.Image,
+		DockerCmdParamsOverrides:     cfg.DockerCmdParamsOverrides,
 	}
 }

@@ -219,16 +219,7 @@ func (p *CTFChainProvider) startContainer(
 		// https://github.com/smartcontractkit/chainlink-testing-framework/blob/e109695d311e6ed42ca3194907571ce6454fae8d/framework/components/blockchain/blockchain.go#L39
 		ports := freeport.GetN(p.t, 2)
 
-		input := &blockchain.Input{
-			Image:                    solanaValidatorImage(p.config.Image),
-			Type:                     blockchain.TypeSolana,
-			ChainID:                  chainID,
-			PublicKey:                adminPubKey.String(),
-			Port:                     strconv.Itoa(ports[0]),
-			ContractsDir:             p.config.ProgramsPath, // Programs are contracts in the context of CTF
-			SolanaPrograms:           p.config.ProgramIDs,
-			DockerCmdParamsOverrides: p.config.DockerCmdParamsOverrides,
-		}
+		input := p.blockchainInput(chainID, ports[0], adminPubKey.String())
 
 		output, rerr := blockchain.NewBlockchainNetwork(input)
 		if rerr != nil {
@@ -260,6 +251,20 @@ func (p *CTFChainProvider) startContainer(
 	}
 
 	return httpURL, wsURL
+}
+
+// blockchainInput builds the CTF blockchain input from the provider configuration.
+func (p *CTFChainProvider) blockchainInput(chainID string, port int, adminPubKey string) *blockchain.Input {
+	return &blockchain.Input{
+		Image:                    solanaValidatorImage(p.config.Image),
+		Type:                     blockchain.TypeSolana,
+		ChainID:                  chainID,
+		PublicKey:                adminPubKey,
+		Port:                     strconv.Itoa(port),
+		ContractsDir:             p.config.ProgramsPath, // Programs are contracts in the context of CTF
+		SolanaPrograms:           p.config.ProgramIDs,
+		DockerCmdParamsOverrides: p.config.DockerCmdParamsOverrides,
+	}
 }
 
 // solanaValidatorImage returns the configured image, or the default image for the platform.

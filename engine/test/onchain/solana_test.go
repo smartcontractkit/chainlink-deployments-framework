@@ -2,6 +2,7 @@ package onchain
 
 import (
 	"testing"
+	"time"
 
 	chainselectors "github.com/smartcontractkit/chain-selectors"
 	"github.com/stretchr/testify/assert"
@@ -43,4 +44,23 @@ func Test_NewSolanaContainerLoaderWithConfig(t *testing.T) {
 	require.NotNil(t, loader)
 	assert.Equal(t, getTestSelectorsByFamily(chainselectors.FamilySolana), loader.selectors)
 	require.NotNil(t, loader.factory)
+}
+
+func Test_solanaProviderConfig(t *testing.T) {
+	t.Parallel()
+
+	cfg := solanaProviderConfig(
+		"/test/programs",
+		map[string]string{"test_program": "program-id"},
+		SolanaContainerConfig{
+			Image:                    "custom/validator:agave-4.4.1",
+			DockerCmdParamsOverrides: []string{"--alpenglow", "--ticks-per-slot", "16"},
+		},
+	)
+
+	assert.Equal(t, "custom/validator:agave-4.4.1", cfg.Image)
+	assert.Equal(t, []string{"--alpenglow", "--ticks-per-slot", "16"}, cfg.DockerCmdParamsOverrides)
+	assert.Equal(t, 15*time.Second, cfg.WaitDelayAfterContainerStart)
+	assert.Equal(t, "/test/programs", cfg.ProgramsPath)
+	assert.Equal(t, map[string]string{"test_program": "program-id"}, cfg.ProgramIDs)
 }
