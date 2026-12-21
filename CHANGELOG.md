@@ -1,5 +1,11 @@
 # chainlink-deployments-framework
 
+## 0.135.0
+
+### Minor Changes
+
+- [#1245](https://github.com/smartcontractkit/chainlink-deployments-framework/pull/1245) [`7a5f9e1`](https://github.com/smartcontractkit/chainlink-deployments-framework/commit/7a5f9e1805045a728118aa1d87b3c95ae65f0469) Thanks [@jadepark-dev](https://github.com/jadepark-dev)! - feat(solana): add validator image and command flag overrides to the Solana CTF chain provider and test environment options. Callers can set a custom image and flags, for example to run Alpenglow validators with 100 ms slots.
+
 ## 0.134.3
 
 ### Patch Changes
