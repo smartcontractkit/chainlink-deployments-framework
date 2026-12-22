@@ -156,6 +156,13 @@ func NewDeploy[ARGS any](params DeployParams[ARGS]) *operations.Operation[Deploy
 				if confirmErr != nil {
 					return datastore.AddressRef{}, fmt.Errorf("failed to deploy %s to %s with args %+v: %w", input.TypeAndVersion, chain, input.Args, confirmErr)
 				}
+				// Some EVM-compatible chains (for example TVM) derive the contract
+				// address differently from bind's off-chain CREATE prediction. Prefer
+				// the address reported by the receipt when one is available.
+				if receipt, receiptErr := chain.Client.TransactionReceipt(b.GetContext(), tx.Hash()); receiptErr == nil &&
+					receipt != nil && receipt.ContractAddress != (common.Address{}) {
+					addr = receipt.ContractAddress
+				}
 				b.Logger.Debugw(fmt.Sprintf("Confirmed %s tx on %s", params.Name, chain), "hash", tx.Hash().Hex())
 			} else if deployErr != nil {
 				// For ZkSyncVM chains, if an error is returned from initial deployment, we return it here.
