@@ -147,6 +147,13 @@ func TestEnvironment_Validate(t *testing.T) {
 			},
 		},
 		{
+			name: "valid environment with local network type",
+			environment: Environment{
+				NetworkTypes: []string{"local"},
+				Datastore:    DatastoreTypeFile,
+			},
+		},
+		{
 			name: "empty network access",
 			environment: Environment{
 				NetworkTypes: []string{},
